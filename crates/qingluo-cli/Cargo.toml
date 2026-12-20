@@ -1,0 +1,23 @@
+[package]
+name = "qingluo-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "qingluo"
+path = "src/main.rs"
+
+[dependencies]
+qingluo-core = { path = "../qingluo-core" }
+qingluo-platform = { path = "../qingluo-platform" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-native-roots"] }
+futures-util = "0.3"
+chrono = { workspace = true }
+rand = "0.8"
