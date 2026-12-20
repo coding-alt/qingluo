@@ -1,6 +1,6 @@
 //! Microphone capture (cpal), resampling to 16 kHz mono, WAV encoding and a simple energy VAD.
 
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc;
 use std::sync::Arc;
 
 pub const TARGET_RATE: u32 = 16000;
@@ -162,11 +162,11 @@ impl Vad {
 
 /// Handle to a running microphone capture. Dropping it does not stop the microphone; call `stop`.
 pub struct RecorderHandle {
-    stop_tx: Sender<()>,
+    stop: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl RecorderHandle {
-    pub fn stop(&self) { let _ = self.stop_tx.send(()); }
+    pub fn stop(&self) { (self.stop)(); }
 }
 
 pub struct AudioInput;
@@ -197,10 +197,32 @@ impl AudioInput {
             Err(e) => { let _ = ready_tx.send(Err(e)); }
         }).map_err(|e| format!("无法创建音频线程：{e}"))?;
         match ready_rx.recv_timeout(std::time::Duration::from_secs(5)) {
-            Ok(Ok(())) => Ok(RecorderHandle { stop_tx }),
+            Ok(Ok(())) => {
+                let stop_tx = std::sync::Mutex::new(stop_tx);
+                Ok(RecorderHandle { stop: Arc::new(move || { let _ = stop_tx.lock().unwrap().send(()); }) })
+            }
             Ok(Err(e)) => Err(e),
             Err(_) => Err("启动麦克风超时。请检查系统隐私设置里的麦克风权限。".into()),
         }
+    }
+
+    /// Starts live-mode capture. On macOS this uses AVAudioEngine with hardware acoustic echo
+    /// cancellation (so the assistant can keep listening while speaking); when voice processing
+    /// is unavailable it falls back to the normal microphone stream.
+    pub fn start_live(on_chunk: Box<dyn Fn(&[f32]) + Send + Sync + 'static>) -> Result<(RecorderHandle, bool), String> {
+        let chunk: Arc<dyn Fn(&[f32]) + Send + Sync> = Arc::from(on_chunk);
+        #[cfg(target_os = "macos")]
+        {
+            let chunk_cb = chunk.clone();
+            match crate::voice::native_audio::start_capture(Box::new(move |samples| chunk_cb(samples)), true) {
+                Ok((stop, aec)) => return Ok((RecorderHandle { stop }, aec)),
+                Err(e) => {
+                    eprintln!("轻落：原生回声消除音频不可用（{e}），改用普通麦克风");
+                }
+            }
+        }
+        let handle = Self::start(Box::new(move |samples| chunk(samples)))?;
+        Ok((handle, false))
     }
 }
 

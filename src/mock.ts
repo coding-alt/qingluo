@@ -48,7 +48,7 @@ function defaultConfig(): AppConfig {
     decider: { mode: "local", provider: { provider: "", baseUrl: "", model: "", keyAccount: "", extraHeaders: {}, visionOverride: null, protocol: "auto" } },
     stt: { engine: "apple", provider: "siliconflow", baseUrl: "https://api.siliconflow.cn/v1", model: "FunAudioLLM/SenseVoiceSmall", keyAccount: "", language: "zh", hotwords: ["微信", "钉钉", "飞书", "WPS", "B站", "小红书", "支付宝", "轻落", "小落"] },
     tts: { engine: "edge", enabled: true, provider: "siliconflow", baseUrl: "https://api.siliconflow.cn/v1", model: "FunAudioLLM/CosyVoice2-0.5B", keyAccount: "", voice: "FunAudioLLM/CosyVoice2-0.5B:alex", edgeVoice: "zh-CN-XiaoxiaoNeural", macVoice: "", speed: 1.0 },
-    live: { silenceMs: 800 },
+    live: { silenceMs: 1400 },
     grounder: null, appNotesEnabled: true, memoryEnabled: true, updateUrl: "", onboardingDone: true, disclosureAcceptedAt: now - 86400000,
     maxTurns: 12, maxSeconds: 240, captureMaxEdge: 1280, heartbeatS: 2.0, firstRun: false,
   };

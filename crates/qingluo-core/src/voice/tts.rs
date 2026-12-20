@@ -3,6 +3,7 @@
 
 use crate::config::{TtsConfig, TtsEngine as TtsEngineKind};
 use crate::voice::edge_tts::{EdgeTts, DEFAULT_EDGE_VOICE};
+use rodio::Source;
 use serde::Serialize;
 use crate::redact::scrub;
 use std::future::Future;
@@ -74,8 +75,74 @@ impl SystemTtsInner {
         Err("当前系统不支持系统语音播报。".into())
     }
 
+    #[cfg(target_os = "macos")]
+    fn speak_via_native(&self, text: &str, cancel: &CancellationToken) -> Option<Result<(), String>> {
+        if !crate::voice::native_audio::native_running() {
+            return None;
+        }
+        let path = std::env::temp_dir().join(format!("qingluo-tts-{}.wav", uuid::Uuid::new_v4()));
+        let rate = ((self.speed * 180.0).round() as i32).clamp(80, 400);
+        let mut cmd = Command::new("say");
+        if let Some(v) = &self.voice { cmd.arg("-v").arg(v); }
+        cmd.arg("-r").arg(rate.to_string())
+            .args(["--file-format=WAVE", "--data-format=LEI16@22050", "-o"])
+            .arg(&path)
+            .arg("--")
+            .arg(text);
+        cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        self.interrupt.store(false, Ordering::SeqCst);
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => return Some(Err(format!("无法调用系统语音：{e}"))),
+        };
+        loop {
+            if cancel.is_cancelled() || self.interrupt.load(Ordering::SeqCst) {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = std::fs::remove_file(&path);
+                return Some(Ok(()));
+            }
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    if !status.success() {
+                        let _ = std::fs::remove_file(&path);
+                        return Some(Err("系统语音合成失败。".into()));
+                    }
+                    break;
+                }
+                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(25)),
+                Err(e) => {
+                    let _ = std::fs::remove_file(&path);
+                    return Some(Err(format!("系统语音合成失败：{e}")));
+                }
+            }
+        }
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(e) => {
+                let _ = std::fs::remove_file(&path);
+                return Some(Err(format!("读取系统语音失败：{e}")));
+            }
+        };
+        let _ = std::fs::remove_file(&path);
+        let (mono, rate) = match decode_mono_audio(&bytes) {
+            Ok(v) => v,
+            Err(e) => return Some(Err(e)),
+        };
+        let stopped = || cancel.is_cancelled() || self.interrupt.load(Ordering::SeqCst);
+        if play_mono_native_blocking(&mono, rate, &stopped) {
+            Some(Ok(()))
+        } else {
+            Some(Err("系统语音播放失败。".into()))
+        }
+    }
+
     fn speak_blocking(&self, text: &str, cancel: &CancellationToken) -> Result<(), String> {
         if text.trim().is_empty() { return Ok(()); }
+        #[cfg(target_os = "macos")]
+        if let Some(r) = self.speak_via_native(text, cancel) {
+            return r;
+        }
         self.interrupt.store(false, Ordering::SeqCst);
         let mut child = self.spawn(text)?;
         loop {
@@ -115,7 +182,35 @@ impl TtsEngine for SystemTts {
 
 // ---------- cloud voices + local playback ----------
 
+fn decode_mono_audio(bytes: &[u8]) -> Result<(Vec<f32>, u32), String> {
+    let mut decoder = rodio::Decoder::new(std::io::Cursor::new(bytes.to_vec())).map_err(|e| format!("无法解码语音：{e}"))?;
+    let channels = decoder.channels().max(1) as usize;
+    let rate = decoder.sample_rate().max(1);
+    let raw: Vec<f32> = decoder.by_ref().map(|s| s as f32 / 32768.0).collect();
+    let mono = if channels <= 1 {
+        raw
+    } else {
+        raw.chunks(channels).map(|c| c.iter().sum::<f32>() / channels as f32).collect()
+    };
+    Ok((mono, rate))
+}
+
+fn play_mono_native_blocking(mono: &[f32], rate: u32, should_stop: &dyn Fn() -> bool) -> bool {
+    if !crate::voice::native_audio::native_running() {
+        return false;
+    }
+    let resampled = crate::voice::audio::resample_mono(mono, rate.max(1), 48000);
+    crate::voice::native_audio::play_mono_blocking(&resampled, should_stop)
+}
+
 pub(crate) fn play_mp3_blocking(bytes: &[u8], stop: &Arc<AtomicBool>) -> Result<(), String> {
+    let stopped = || stop.load(Ordering::SeqCst);
+    if crate::voice::native_audio::native_running() {
+        let (mono, rate) = decode_mono_audio(bytes)?;
+        if play_mono_native_blocking(&mono, rate, &stopped) {
+            return Ok(());
+        }
+    }
     let (_stream, handle) = rodio::OutputStream::try_default().map_err(|e| format!("无法打开扬声器：{e}"))?;
     let sink = rodio::Sink::try_new(&handle).map_err(|e| format!("无法播放语音：{e}"))?;
     let decoder = rodio::Decoder::new(std::io::Cursor::new(bytes.to_vec())).map_err(|e| format!("无法解码语音：{e}"))?;
@@ -312,6 +407,7 @@ impl TtsService {
         if let Some(t) = self.current_cancel.lock().unwrap().take() { t.cancel(); }
         let engine = self.engine.read().unwrap().clone();
         engine.stop();
+        crate::voice::native_audio::stop_playback();
         self.speaking.store(false, Ordering::SeqCst);
     }
 

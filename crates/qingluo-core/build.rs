@@ -12,12 +12,16 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 
 fn main() {
     println!("cargo:rerun-if-changed=src/voice/apple_speech.m");
+    println!("cargo:rerun-if-changed=src/voice/macos_audio.m");
     #[cfg(target_os = "macos")]
     {
         cc::Build::new()
             .file("src/voice/apple_speech.m")
+            .file("src/voice/macos_audio.m")
             .flag("-fobjc-arc")
             .flag("-fmodules")
+            .flag("-Wno-deprecated-declarations")
+            .flag("-Wno-unused-parameter")
             .compile("qingluo_apple_speech");
         println!("cargo:rustc-link-lib=framework=Speech");
         println!("cargo:rustc-link-lib=framework=AVFoundation");

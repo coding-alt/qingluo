@@ -261,7 +261,7 @@ export function Overlay() {
   const ops = drawVisible ? draws.filter((d) => d.kind !== "clear") : [];
   const state: CompanionState = talking ? "listening" : liveActive && liveState.state !== "idle" ? "listening" : companion;
   const color = STATE_COLOR[state](t);
-  const bubbleText = talking ? (partial || "请说话…") : liveActive && liveState.state === "transcript" ? liveState.detail || "" : "";
+  const bubbleText = talking ? (partial || "请说话…") : liveActive && (liveState.state === "transcript" || liveState.state === "listening") ? liveState.detail || "" : "";
   const showAnswer = !!lastAnswer && (!activeTask || activeTask.id === lastAnswer.taskId);
   const hasVisible = ops.length > 0 || showAnswer || (showCompanion && (state !== "idle" || !!bubbleText)) || talking || liveActive;
   useEffect(() => { if (!hasVisible) void hideWindow(); }, [hasVisible]);

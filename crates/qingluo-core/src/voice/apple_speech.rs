@@ -1,8 +1,10 @@
 //! macOS Apple Speech Framework (SFSpeechRecognizer) bridge.
 
-use super::stt::SttEngine;
+use super::stt::{LiveSttStream, SttEngine};
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 pub fn locale_for_language(language: &str) -> String {
     let l = language.trim().to_ascii_lowercase();
@@ -44,10 +46,18 @@ impl AppleSpeechStt {
 mod sys {
     use std::os::raw::{c_char, c_int};
 
+    use std::ffi::c_void;
+
+    pub type StreamCb = extern "C" fn(*mut c_void, *const c_char, c_int, *const c_char);
+
     extern "C" {
         pub fn ql_speech_authorize(timeout_ms: i64, err: *mut *mut c_char) -> c_int;
         pub fn ql_speech_transcribe_file(path: *const c_char, locale: *const c_char, timeout_ms: i64, out_text: *mut *mut c_char, err: *mut *mut c_char) -> c_int;
         pub fn ql_speech_free(ptr: *mut c_char);
+        pub fn ql_speech_stream_create(locale: *const c_char, cb: StreamCb, ctx: *mut c_void, err: *mut *mut c_char) -> *mut c_void;
+        pub fn ql_speech_stream_append(handle: *mut c_void, samples: *const f32, frames: c_int);
+        pub fn ql_speech_stream_finish(handle: *mut c_void);
+        pub fn ql_speech_stream_destroy(handle: *mut c_void);
     }
 
     pub fn take(ptr: *mut c_char) -> String {
@@ -77,6 +87,129 @@ fn transcribe_blocking(path: &std::path::Path, locale: &str) -> Result<String, S
     }
 }
 
+#[derive(Default)]
+struct StreamState {
+    partial: String,
+    final_text: Option<String>,
+    error: Option<String>,
+    done: bool,
+}
+
+struct StreamShared {
+    state: Mutex<StreamState>,
+    cond: Condvar,
+}
+
+impl StreamShared {
+    fn new() -> Self {
+        Self { state: Mutex::new(StreamState::default()), cond: Condvar::new() }
+    }
+
+    fn wait_final(&self, timeout: Duration) -> Result<String, String> {
+        let deadline = Instant::now() + timeout;
+        let mut st = self.state.lock().unwrap();
+        loop {
+            if let Some(err) = st.error.clone() {
+                return Err(err);
+            }
+            if let Some(text) = st.final_text.clone() {
+                return Ok(text);
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                if !st.partial.trim().is_empty() {
+                    return Ok(st.partial.clone());
+                }
+                return Err("语音识别超时，请重试。".into());
+            }
+            let (guard, _) = self.cond.wait_timeout(st, deadline - now).unwrap();
+            st = guard;
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+extern "C" fn stream_callback(ctx: *mut std::ffi::c_void, text: *const std::os::raw::c_char, is_final: std::os::raw::c_int, err: *const std::os::raw::c_char) {
+    if ctx.is_null() {
+        return;
+    }
+    let shared = unsafe { &*(ctx as *const StreamShared) };
+    let mut st = shared.state.lock().unwrap();
+    if !err.is_null() {
+        let msg = unsafe { std::ffi::CStr::from_ptr(err) }.to_string_lossy().into_owned();
+        if st.final_text.is_none() {
+            st.error = Some(msg);
+        }
+        st.done = true;
+        shared.cond.notify_all();
+        return;
+    }
+    let text = if text.is_null() {
+        String::new()
+    } else {
+        unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy().into_owned()
+    };
+    if is_final != 0 {
+        st.final_text = Some(text);
+        st.done = true;
+    } else if !text.is_empty() {
+        st.partial = text;
+    }
+    shared.cond.notify_all();
+}
+
+struct AppleLiveStream {
+    #[cfg(target_os = "macos")]
+    handle: Option<*mut std::ffi::c_void>,
+    shared: Arc<StreamShared>,
+}
+
+unsafe impl Send for AppleLiveStream {}
+
+impl Drop for AppleLiveStream {
+    fn drop(&mut self) {
+        #[cfg(target_os = "macos")]
+        if let Some(h) = self.handle.take() {
+            unsafe { sys::ql_speech_stream_destroy(h) };
+        }
+    }
+}
+
+impl LiveSttStream for AppleLiveStream {
+    fn append(&self, samples: &[f32]) {
+        if samples.is_empty() {
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(h) = self.handle {
+            unsafe { sys::ql_speech_stream_append(h, samples.as_ptr(), samples.len().min(i32::MAX as usize) as i32) };
+        }
+    }
+
+    fn partial(&self) -> String {
+        self.shared.state.lock().unwrap().partial.clone()
+    }
+
+    fn is_done(&self) -> bool {
+        self.shared.state.lock().unwrap().done
+    }
+
+    fn finish(self: Box<Self>) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send>> {
+        Box::pin(async move {
+            #[cfg(target_os = "macos")]
+            if let Some(h) = self.handle {
+                unsafe { sys::ql_speech_stream_finish(h) };
+            }
+            let shared = self.shared.clone();
+            let res = tokio::task::spawn_blocking(move || shared.wait_final(Duration::from_millis(3000))).await;
+            match res {
+                Ok(r) => r,
+                Err(e) => Err(format!("语音识别任务异常：{e}")),
+            }
+        })
+    }
+}
+
 impl SttEngine for AppleSpeechStt {
     fn id(&self) -> &'static str { "apple" }
     fn label(&self) -> String { "macOS 语音识别".into() }
@@ -103,6 +236,31 @@ impl SttEngine for AppleSpeechStt {
 
     fn is_fatal_error(&self, msg: &str) -> bool {
         msg.contains("授权") || msg.contains("不支持") || msg.contains("权限") || msg.contains("被拒绝")
+    }
+
+    fn start_live_stream(&self, _language: &str, _hotwords: &[String]) -> Option<Box<dyn LiveSttStream>> {
+        #[cfg(target_os = "macos")]
+        {
+            use std::ffi::CString;
+            use std::ptr::null_mut;
+            let locale = CString::new(self.locale.as_str()).ok()?;
+            let shared = Arc::new(StreamShared::new());
+            let ctx = Arc::as_ptr(&shared) as *mut std::ffi::c_void;
+            let mut err: *mut std::os::raw::c_char = null_mut();
+            let handle = unsafe { sys::ql_speech_stream_create(locale.as_ptr(), stream_callback, ctx, &mut err) };
+            if handle.is_null() {
+                let msg = sys::take(err);
+                if !msg.is_empty() {
+                    eprintln!("轻落：流式语音识别启动失败：{msg}");
+                }
+                return None;
+            }
+            Some(Box::new(AppleLiveStream { handle: Some(handle), shared }))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            None
+        }
     }
 
     fn transcribe<'a>(&'a self, wav: &'a [u8], _sample_rate: u32, _language: &'a str, _hotwords: &'a [String]) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send + 'a>> {

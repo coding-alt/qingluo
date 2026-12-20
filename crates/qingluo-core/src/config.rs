@@ -208,7 +208,7 @@ pub struct LiveConfig {
 
 impl Default for LiveConfig {
     fn default() -> Self {
-        Self { silence_ms: 800 }
+        Self { silence_ms: 1400 }
     }
 }
 
@@ -299,6 +299,10 @@ impl AppConfig {
         if self.tts.engine == TtsEngine::Cloud {
             self.tts.engine = TtsEngine::Edge;
             self.tts.enabled = true;
+        }
+        // Old versions stored a very short endpoint (e.g. 400 ms) that cut sentences in half.
+        if self.live.silence_ms < 900 {
+            self.live.silence_ms = 1400;
         }
         self.tts.normalize();
     }
@@ -409,7 +413,18 @@ mod tests {
     fn legacy_live_config_ignores_realtime_fields_and_keeps_silence() {
         let cfg: LiveConfig = serde_json::from_str(r#"{"kind":"qwen","endpoint":"wss://x","model":"m","keyAccount":"bailian","speak":true,"silenceMs":650}"#).unwrap();
         assert_eq!(cfg.silence_ms, 650);
-        assert_eq!(LiveConfig::default().silence_ms, 800);
+        assert_eq!(LiveConfig::default().silence_ms, 1400);
+    }
+
+    #[test]
+    fn legacy_live_silence_is_raised_to_sentence_friendly_default() {
+        let mut c = AppConfig::default();
+        c.live.silence_ms = 400;
+        c.normalize();
+        assert_eq!(c.live.silence_ms, 1400);
+        c.live.silence_ms = 1800;
+        c.normalize();
+        assert_eq!(c.live.silence_ms, 1800);
     }
 
     #[test]

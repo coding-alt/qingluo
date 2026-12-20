@@ -7,6 +7,16 @@ use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
 
+/// Streaming recognizer for one live utterance. Audio is appended continuously and the
+/// recognizer reports partial text while the user is still talking; `finish` ends the
+/// utterance and resolves with the final transcript.
+pub trait LiveSttStream: Send {
+    fn append(&self, samples: &[f32]);
+    fn partial(&self) -> String;
+    fn is_done(&self) -> bool { false }
+    fn finish(self: Box<Self>) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send>>;
+}
+
 pub trait SttEngine: Send + Sync {
     fn id(&self) -> &'static str;
     fn label(&self) -> String;
@@ -17,6 +27,8 @@ pub trait SttEngine: Send + Sync {
     fn preflight(&self) -> Result<(), String> { Ok(()) }
     /// True when an error is unrecoverable and retrying would keep failing.
     fn is_fatal_error(&self, _msg: &str) -> bool { false }
+    /// Starts a live streaming utterance recognizer when the engine supports it.
+    fn start_live_stream(&self, _language: &str, _hotwords: &[String]) -> Option<Box<dyn LiveSttStream>> { None }
 }
 
 fn clean_text(s: &str) -> String {

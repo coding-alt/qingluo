@@ -7,6 +7,7 @@ pub mod edge_drm;
 pub mod edge_tts;
 pub mod local_whisper;
 pub mod models;
+pub mod native_audio;
 pub mod stt;
 pub mod tts;
 

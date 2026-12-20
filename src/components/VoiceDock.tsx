@@ -6,7 +6,7 @@ import { useApp } from "../store";
 
 const LIVE_LABELS: Record<string, string> = {
   connecting: "连接中…",
-  listening: "请说话",
+  listening: "正在聆听…",
   transcript: "实时对话",
   thinking: "思考中…",
   speaking: "正在说话…",
@@ -61,7 +61,7 @@ export function VoiceDock() {
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>{liveState.state === "transcript" ? "实时对话" : LIVE_LABELS[liveState.state] || "实时对话"}</Typography>
-            {liveState.detail && <Typography sx={{ fontSize: 13.5, mt: 0.25, opacity: 0.9, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{liveState.state === "transcript" ? `“${liveState.detail}”` : liveState.detail}</Typography>}
+            {liveState.detail && <Typography sx={{ fontSize: 13.5, mt: 0.25, opacity: 0.9, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{liveState.state === "transcript" || liveState.state === "listening" ? `“${liveState.detail}”` : liveState.detail}</Typography>}
           </Box>
           <Button variant="contained" color="error" size="small" startIcon={<StopRoundedIcon />} onClick={() => void stopLive()} sx={{ flexShrink: 0 }}>结束</Button>
         </Box>
