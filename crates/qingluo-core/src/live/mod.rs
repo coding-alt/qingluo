@@ -12,7 +12,7 @@ use crate::types::*;
 use crate::voice::audio::{self, TARGET_RATE};
 use crate::voice::stt::{LiveSttStream, SttEngine};
 use crate::voice::{self, normalize_transcript};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -278,6 +278,9 @@ struct LiveRun {
     confirming: bool,
     last_state: (String, Option<String>),
     next_seq: u64,
+    next_final_seq: u64,
+    pending_finalized: BTreeMap<u64, (Result<String, String>, Instant)>,
+    live_id: Option<u64>,
     is_speaking_hook: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
     stop_speaking_hook: Option<Arc<dyn Fn() + Send + Sync>>,
     speak_hook: Option<Arc<dyn Fn(&str) + Send + Sync>>,
@@ -506,8 +509,19 @@ impl LiveRun {
         }
     }
 
-    async fn handle_finalized(&mut self, seq: u64, result: Result<String, String>, ended_at: Instant) -> Result<bool, String> {
-        let _ = seq;
+    async fn handle_finalized_message(&mut self, seq: u64, result: Result<String, String>, ended_at: Instant) -> Result<bool, String> {
+        self.pending_finalized.insert(seq, (result, ended_at));
+        loop {
+            let Some((result, ended_at)) = self.pending_finalized.remove(&self.next_final_seq) else { break; };
+            self.next_final_seq += 1;
+            if self.handle_finalized(result, ended_at).await? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    async fn handle_finalized(&mut self, result: Result<String, String>, ended_at: Instant) -> Result<bool, String> {
         let raw = match result {
             Ok(t) => t,
             Err(e) => {
@@ -531,7 +545,7 @@ impl LiveRun {
             self.confirming = false;
             return Ok(true);
         }
-        let soft = !ends_with_sentence_punct(&norm);
+        let soft = !ends_with_sentence_punct(raw.trim());
         let speaking = self.tts_speaking();
         let response_active = self.resp.is_some() || self.core.is_task_active() || speaking;
         let continued_quickly = self.active.as_ref()
@@ -656,6 +670,7 @@ async fn run_live_loop_with(
     mut rx: UnboundedReceiver<Vec<f32>>,
     cancel: CancellationToken,
     echo_cancelled: bool,
+    live_id: Option<u64>,
 ) -> Result<(), String> {
     let (msg_tx, msg_rx) = tokio::sync::mpsc::unbounded_channel();
     let events = core.subscribe();
@@ -684,6 +699,9 @@ async fn run_live_loop_with(
         confirming: false,
         last_state: (String::new(), None),
         next_seq: 1,
+        next_final_seq: 1,
+        pending_finalized: BTreeMap::new(),
+        live_id,
         is_speaking_hook,
         stop_speaking_hook,
         speak_hook,
@@ -697,15 +715,20 @@ async fn run_live_loop_with(
         tokio::select! {
             biased;
             _ = cancel.cancelled() => {
-                run.stop_output();
+                if run.live_id.is_none() { run.stop_output(); }
                 return Ok(());
             }
             msg = run.msg_rx.recv() => {
                 if let Some(LiveMsg::Finalized { seq, result, ended_at }) = msg {
-                    match run.handle_finalized(seq, result, ended_at).await {
+                    match run.handle_finalized_message(seq, result, ended_at).await {
                         Ok(true) => return Ok(()),
                         Ok(false) => {}
-                        Err(e) => { run.stop_output(); return Err(e); }
+                        Err(e) => {
+                            if run.live_id.map(|id| live_is_current(&run.core, id)).unwrap_or(true) {
+                                run.stop_output();
+                            }
+                            return Err(e);
+                        }
                     }
                 }
             }
@@ -744,7 +767,7 @@ pub async fn run_live_loop(
     rx: UnboundedReceiver<Vec<f32>>,
     cancel: CancellationToken,
 ) -> Result<(), String> {
-    run_live_loop_with(core, stt, stt_cfg, live_cfg, rx, cancel, true).await
+    run_live_loop_with(core, stt, stt_cfg, live_cfg, rx, cancel, true, None).await
 }
 
 fn fail_live(core: &Arc<CoreInner>, msg: &str) {
@@ -753,9 +776,12 @@ fn fail_live(core: &Arc<CoreInner>, msg: &str) {
     core.emit(CoreEvent::Notice { level: "error".into(), message: format!("实时对话已结束：{msg}") });
 }
 
+fn live_is_current(core: &CoreInner, id: u64) -> bool {
+    core.live.lock().unwrap().as_ref().map(|h| h.id == id).unwrap_or(false)
+}
+
 fn finish_live(core: &Arc<CoreInner>, id: u64) {
-    let mine = core.live.lock().unwrap().as_ref().map(|h| h.id == id).unwrap_or(false);
-    if !mine {
+    if !live_is_current(core, id) {
         return;
     }
     *core.live.lock().unwrap() = None;
@@ -818,10 +844,14 @@ impl CoreInner {
                 finish_live(&core, id);
                 return;
             }
-            let res = run_live_loop_with(core.clone(), stt, stt_cfg, live_cfg, rx, cancel.clone(), aec_active).await;
+            let res = run_live_loop_with(core.clone(), stt, stt_cfg, live_cfg, rx, cancel.clone(), aec_active, Some(id)).await;
             if let Some(r) = slot.lock().unwrap().take() { r.stop(); }
-            if let Some(f) = core.hooks.lock().unwrap().stop_speaking.clone() { f(); }
-            if core.is_task_active() { core.stop_task(); }
+            // Only stop speech/task if this live session is still the current one; a restarted
+            // session may already own playback and a running task.
+            if live_is_current(&core, id) {
+                if let Some(f) = core.hooks.lock().unwrap().stop_speaking.clone() { f(); }
+                if core.is_task_active() { core.stop_task(); }
+            }
             match res {
                 Ok(()) => {}
                 Err(e) => fail_live(&core, &e),
@@ -1154,6 +1184,45 @@ mod tests {
         assert!(!prompts.iter().any(|p| p == "越简单越好"), "continuation must not run as a half prompt");
         feed_utterance(&tx).await;
         let res = tokio::time::timeout(Duration::from_secs(3), task).await.expect("loop should end").unwrap();
+        assert!(res.is_ok(), "{res:?}");
+    }
+
+    #[tokio::test]
+    async fn live_loop_processes_finalized_transcripts_in_utterance_order() {
+        struct SlowStt { calls: std::sync::atomic::AtomicUsize }
+        impl SttEngine for SlowStt {
+            fn id(&self) -> &'static str { "slow-fake" }
+            fn label(&self) -> String { "慢转写".into() }
+            fn transcribe<'a>(&'a self, _wav: &'a [u8], _sr: u32, _lang: &'a str, _hot: &'a [String]) -> Pin<Box<dyn Future<Output = Result<String, String>> + Send + 'a>> {
+                let n = self.calls.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async move {
+                    if n == 0 {
+                        tokio::time::sleep(Duration::from_millis(450)).await;
+                        Ok("第一句。".into())
+                    } else {
+                        Ok("第二句。".into())
+                    }
+                })
+            }
+        }
+        let backend = ScriptedBackend::new(vec![vec!["done \"一\"".into()], vec!["done \"二\"".into()]]);
+        let (core, _p, store, _d) = test_core_with(Mode::DryRun, backend, |c| { c.tts.engine = TtsEngineKind::Off; });
+        let stt: Arc<dyn SttEngine> = Arc::new(SlowStt { calls: std::sync::atomic::AtomicUsize::new(0) });
+        let (tx, rx) = mpsc::unbounded_channel::<Vec<f32>>();
+        let cancel = CancellationToken::new();
+        let mut ev = core.subscribe();
+        let c2 = core.clone();
+        let cancel2 = cancel.clone();
+        let task = tokio::spawn(async move { run_live_loop(c2, stt, SttConfig::default(), LiveConfig { silence_ms: 200, ..Default::default() }, rx, cancel2).await });
+        feed_utterance(&tx).await;
+        feed_utterance(&tx).await;
+        let got = wait_for(&mut ev, |e| matches!(e, CoreEvent::TaskFinished { .. }), 5000).await;
+        assert!(got.is_some(), "second utterance should finish");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let prompts: Vec<String> = store.list_tasks(None).into_iter().map(|t| t.prompt).collect();
+        assert_eq!(prompts, vec!["第二句".to_string(), "第一句".to_string()], "second utterance must not be submitted before the first one");
+        cancel.cancel();
+        let res = tokio::time::timeout(Duration::from_secs(2), task).await.expect("loop should exit on cancel").unwrap();
         assert!(res.is_ok(), "{res:?}");
     }
 

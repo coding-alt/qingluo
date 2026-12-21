@@ -28,7 +28,7 @@ export function StepTimeline({ steps, max = 40 }: { steps: StepRecord[]; max?: n
     <Box component="ol" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column" }}>
       {shown.map((s, i) => {
         const last = i === shown.length - 1;
-        const label = (s.detail && s.detail.trim()) || s.text;
+        const label = (s.text && s.text.trim()) || (s.detail && s.detail.trim()) || "";
         return (
           <Box component="li" key={`${s.id}-${s.idx}`} className="ql-fade-up" sx={{ display: "flex", gap: 1.5, position: "relative" }}>
             <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", width: 22, flexShrink: 0 }}>
@@ -37,9 +37,16 @@ export function StepTimeline({ steps, max = 40 }: { steps: StepRecord[]; max?: n
               </Box>
               {!last && <Box sx={{ width: 2, flex: 1, minHeight: 14, bgcolor: t.outlineVariant }} />}
             </Box>
-            <Typography className="selectable" sx={{ pt: "2px", pb: last ? 0 : 1.5, fontSize: 14, lineHeight: 1.55, color: s.status === "failed" ? t.error : s.status === "cancelled" ? t.outline : t.onSurface, wordBreak: "break-word", textDecoration: s.status === "cancelled" ? "line-through" : "none" }}>
-              {label}
-            </Typography>
+            <Box sx={{ pt: "2px", pb: last ? 0 : 1.5, minWidth: 0 }}>
+              <Typography className="selectable" sx={{ fontSize: 14, lineHeight: 1.55, color: s.status === "failed" ? t.error : s.status === "cancelled" ? t.outline : t.onSurface, wordBreak: "break-word", textDecoration: s.status === "cancelled" ? "line-through" : "none" }}>
+                {label}
+              </Typography>
+              {s.detail && s.detail.trim() && s.detail.trim() !== label && (
+                <Typography className="selectable" sx={{ fontSize: 12.5, lineHeight: 1.5, color: s.status === "failed" ? t.error : t.onSurfaceVariant, wordBreak: "break-word", mt: 0.25 }}>
+                  {s.detail}
+                </Typography>
+              )}
+            </Box>
           </Box>
         );
       })}

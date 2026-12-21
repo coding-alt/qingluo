@@ -22,6 +22,7 @@ pub trait SecretStore: Send + Sync {
 /// migrated to `key:v4:<acct>` (owned by the helper) on first read.
 pub struct KeyringStore {
     service: String,
+    cache: Mutex<HashMap<String, Option<String>>>,
 }
 
 #[cfg(target_os = "macos")]
@@ -30,7 +31,7 @@ const HELPER_VERSION: &str = env!("QINGLUO_KEYCHAIN_HELPER_VERSION");
 const HELPER_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/qingluo-keychain-helper"));
 
 impl KeyringStore {
-    pub fn new(service: &str) -> Self { Self { service: service.to_string() } }
+    pub fn new(service: &str) -> Self { Self { service: service.to_string(), cache: Mutex::new(HashMap::new()) } }
 
     #[cfg(not(target_os = "macos"))]
     fn entry(&self, account: &str) -> Result<keyring::Entry, String> {
@@ -64,11 +65,14 @@ impl KeyringStore {
     #[cfg(target_os = "macos")]
     fn ensure_helper() -> Result<std::path::PathBuf, String> {
         use std::io::Write;
+        static INSTALLED: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+        if let Some(p) = INSTALLED.get() { return Ok(p.clone()); }
         let path = Self::helper_path();
         // Reuse an already-installed helper when its source version matches.
         // Do not replace it just because the app was rebuilt: its keychain
         // partition identity (cdhash) must stay stable.
         if path.is_file() && Self::helper_version(&path).as_deref() == Some(HELPER_VERSION) {
+            let _ = INSTALLED.set(path.clone());
             return Ok(path);
         }
         let parent = path.parent().ok_or_else(|| "钥匙串助手路径无效".to_string())?;
@@ -87,6 +91,7 @@ impl KeyringStore {
         if Self::helper_version(&path).as_deref() != Some(HELPER_VERSION) {
             return Err("钥匙串助手安装校验失败".into());
         }
+        let _ = INSTALLED.set(path.clone());
         Ok(path)
     }
 
@@ -131,23 +136,29 @@ impl KeyringStore {
 #[cfg(target_os = "macos")]
 impl SecretStore for KeyringStore {
     fn get(&self, account: &str) -> Option<String> {
-        match self.run_helper("get", account, None) {
-            Ok(Some(secret)) => return Some(secret),
-            Ok(None) => {}
-            Err(_) => {}
-        }
-        // One-time migration for keys created by older builds.
-        for legacy in [format!("key:v2:{account}"), format!("key:{account}")] {
-            if let Some(secret) = self.legacy_get(&legacy) {
-                let _ = self.run_helper("set", account, Some(&secret));
-                return Some(secret);
+        if let Some(hit) = self.cache.lock().unwrap().get(account) { return hit.clone(); }
+        let mut value = match self.run_helper("get", account, None) {
+            Ok(Some(secret)) => Some(secret),
+            _ => None,
+        };
+        if value.is_none() {
+            // One-time migration for keys created by older builds.
+            for legacy in [format!("key:v2:{account}"), format!("key:{account}")] {
+                if let Some(secret) = self.legacy_get(&legacy) {
+                    let _ = self.run_helper("set", account, Some(&secret));
+                    value = Some(secret);
+                    break;
+                }
             }
         }
-        None
+        self.cache.lock().unwrap().insert(account.to_string(), value.clone());
+        value
     }
 
     fn set(&self, account: &str, secret: &str) -> Result<(), String> {
-        self.run_helper("set", account, Some(secret)).map(|_| ())
+        self.run_helper("set", account, Some(secret)).map(|_| ())?;
+        self.cache.lock().unwrap().insert(account.to_string(), Some(secret.to_string()));
+        Ok(())
     }
 
     fn delete(&self, account: &str) -> Result<(), String> {
@@ -157,6 +168,9 @@ impl SecretStore for KeyringStore {
             if let Ok(entry) = keyring::Entry::new(&self.service, &legacy) {
                 let _ = entry.delete_credential();
             }
+        }
+        if result.is_ok() {
+            self.cache.lock().unwrap().insert(account.to_string(), None);
         }
         result
     }

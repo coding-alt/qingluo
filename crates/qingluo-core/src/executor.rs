@@ -113,7 +113,6 @@ pub fn resolve_draw(op: &DrawOp, elements: &[AxElement]) -> Result<DrawOp, ExecE
             let f = rect(*n)?;
             DrawOp::Card { x: (f[0] + f[2] + 12.0).min(900.0), y: f[1], text: text.clone(), element: None }
         }
-        DrawOp::Box { element: Some(_), .. } | DrawOp::Circle { element: Some(_), .. } | DrawOp::Ellipse { element: Some(_), .. } | DrawOp::Arrow { element: Some(_), .. } | DrawOp::Step { element: Some(_), .. } | DrawOp::Label { element: Some(_), .. } | DrawOp::Card { element: Some(_), .. } => unreachable!(),
         other => other.clone(),
     })
 }
@@ -409,7 +408,6 @@ fn trunc(s: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::*;
     use qingluo_platform::MockPlatform;
     use std::sync::Arc;
 

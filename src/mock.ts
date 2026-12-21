@@ -173,7 +173,7 @@ function bootstrap(): Bootstrap {
   const perms: Permissions = { screen: true, accessibility: true, inputMonitoring: true, microphone: true, notes: [] };
   const targets: AppTarget[] = [{ appName: "微信", app_name: "微信", pid: 4321, title: "微信" }];
   return {
-    version: "0.1.0", os: navigator.platform.toLowerCase().includes("win") ? "windows" : "macos", arch: "arm64", dataDir: "~/Library/Application Support/com.qingluo.desktop",
+    version: "1.0.0", os: navigator.platform.toLowerCase().includes("win") ? "windows" : "macos", arch: "arm64", dataDir: "~/Library/Application Support/com.qingluo.desktop",
     config: cfg, mode: cfg.mode, companion: state.talking ? "listening" : state.active ? "working" : "idle", activeTask: state.active,
     tasks: [...state.tasks].sort((a, b) => b.createdAt - a.createdAt), routines: state.routines, notes: state.notes, memories: state.memories,
     presets: PRESETS, permissions: perms, targets, control: { port: 8765, token: "mock-token-not-real", pid: 12345 },
@@ -432,7 +432,7 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, unknown> =
       return s as T;
     }
     case "delete_all_data": state.tasks = []; state.routines = []; state.notes = []; state.memories = []; state.hasKeys = {}; state.config = defaultConfig(); emit({ kind: "config_changed" }); return undefined as T;
-    case "check_update": { const u: UpdateCheck = { available: false, current: "0.1.0", latest: "0.1.0", notes: "当前已是最新开发版（尚未配置更新地址）。" }; return u as T; }
+    case "check_update": { const u: UpdateCheck = { available: false, current: "1.0.0", latest: "1.0.0", notes: "当前已是最新开发版（尚未配置更新地址）。" }; return u as T; }
     case "control_info": return { port: 8765, token: "mock-token-not-real", pid: 12345 } as T;
     case "speech_models": return [...state.speechModels] as T;
     case "install_speech_model": {

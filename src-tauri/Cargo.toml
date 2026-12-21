@@ -1,6 +1,6 @@
 [package]
 name = "qingluo"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 description = "轻落 — 听懂中文指令的语音与屏幕操作助手"
 authors = ["Qingluo"]

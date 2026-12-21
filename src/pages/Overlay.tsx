@@ -259,10 +259,13 @@ export function Overlay() {
   const showCompanion = config?.showCompanion !== false;
   const drawVisible = config?.drawVisible !== false;
   const ops = drawVisible ? draws.filter((d) => d.kind !== "clear") : [];
-  const state: CompanionState = talking ? "listening" : liveActive && liveState.state !== "idle" ? "listening" : companion;
+  const liveCompanion: CompanionState | null = liveActive && liveState.state !== "idle" && liveState.state !== "error"
+    ? (liveState.state === "thinking" ? "thinking" : liveState.state === "tool" ? "paused" : liveState.state === "speaking" ? "working" : "listening")
+    : null;
+  const state: CompanionState = talking ? "listening" : liveCompanion ?? companion;
   const color = STATE_COLOR[state](t);
-  const bubbleText = talking ? (partial || "请说话…") : liveActive && (liveState.state === "transcript" || liveState.state === "listening") ? liveState.detail || "" : "";
-  const showAnswer = !!lastAnswer && (!activeTask || activeTask.id === lastAnswer.taskId);
+  const bubbleText = talking ? (partial || "请说话…") : liveActive && liveState.state !== "idle" ? liveState.detail || "" : "";
+  const showAnswer = !!lastAnswer;
   const hasVisible = ops.length > 0 || showAnswer || (showCompanion && (state !== "idle" || !!bubbleText)) || talking || liveActive;
   useEffect(() => { if (!hasVisible) void hideWindow(); }, [hasVisible]);
   // 把可点击提示卡（回答气泡、卡片）的位置同步给 Rust，悬浮层只在光标移动到这些区域上时接收鼠标事件。
@@ -280,7 +283,7 @@ export function Overlay() {
     const timer = window.setTimeout(update, 320);
     window.addEventListener("resize", update);
     return () => { cancelAnimationFrame(raf); clearTimeout(timer); window.removeEventListener("resize", update); };
-  }, [draws, drawVisible, showAnswer, state, bubbleText, talking, liveActive]);
+  }, [draws, drawVisible, showAnswer, lastAnswer?.text, state, bubbleText, talking, liveActive]);
   useEffect(() => () => { void setOverlayHitRects([]); }, []);
 
   return (

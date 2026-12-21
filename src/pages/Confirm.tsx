@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, Button, IconButton, Typography } from "@mui/material";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -30,6 +30,7 @@ export function Confirm() {
   const config = useApp((s) => s.config);
   const init = useApp((s) => s.init);
   const [request, setRequest] = useState<ConfirmRequest | null>(null);
+  const requestRef = useRef<ConfirmRequest | null>(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -39,12 +40,13 @@ export function Confirm() {
     void api.pendingConfirm().then((r) => { if (r) setRequest(r); }).catch(() => undefined);
     void onCoreEvent((ev: CoreEvent) => {
       if (ev.kind === "confirm_request") setRequest(ev.request);
-      if (ev.kind === "confirm_resolved" && ev.id === request?.id) { setRequest(null); void hideWindow(); }
+      if (ev.kind === "confirm_resolved" && ev.id === requestRef.current?.id) { setRequest(null); void hideWindow(); }
     }).then((u) => { un = u; });
     return () => { if (un) un(); };
     // eslint-disable-next-line
   }, []);
   useEffect(() => {
+    requestRef.current = request;
     if (!request) return;
     const id = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(id);
@@ -66,7 +68,7 @@ export function Confirm() {
   const reply = async (approved: boolean) => {
     if (busy) return;
     setBusy(true);
-    try { await api.confirmReply(request.id, approved, approved ? "你点击了「立即执行」" : "你点击了「取消」"); } catch { /* ignore */ }
+    try { await api.confirmReply(request.id, approved, approved ? "你点击了「确认」" : "你点击了「取消」"); } catch { /* ignore */ }
     setRequest(null);
     await hideWindow();
   };

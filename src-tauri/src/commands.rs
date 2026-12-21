@@ -3,7 +3,6 @@ use qingluo_core::config::{AppConfig, TtsEngine as TtsEngineKind};
 use qingluo_core::providers::{curated_models, preset_by_id, presets_view, ModelInfo};
 use qingluo_core::secrets::resolve_secret;
 use qingluo_core::types::*;
-use qingluo_platform::Platform;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -130,19 +129,29 @@ pub async fn set_config(app: AppHandle, state: State<'_, AppState>, config: AppC
 }
 
 #[tauri::command]
-pub fn save_api_key(app: AppHandle, state: State<'_, AppState>, account: String, key: String) -> Result<(), String> {
-    state.core.save_key(&account, &key)?;
-    refresh_tts(&state.core, &state.tts);
-    let _ = app.emit("core-event", CoreEvent::ConfigChanged);
-    Ok(())
+pub async fn save_api_key(app: AppHandle, account: String, key: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        state.core.save_key(&account, &key)?;
+        refresh_tts(&state.core, &state.tts);
+        let _ = app.emit("core-event", CoreEvent::ConfigChanged);
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("保存密钥失败：{e}"))?
 }
 
 #[tauri::command]
-pub fn delete_api_key(app: AppHandle, state: State<'_, AppState>, account: String) -> Result<(), String> {
-    state.core.delete_key(&account)?;
-    refresh_tts(&state.core, &state.tts);
-    let _ = app.emit("core-event", CoreEvent::ConfigChanged);
-    Ok(())
+pub async fn delete_api_key(app: AppHandle, account: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        state.core.delete_key(&account)?;
+        refresh_tts(&state.core, &state.tts);
+        let _ = app.emit("core-event", CoreEvent::ConfigChanged);
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("删除密钥失败：{e}"))?
 }
 
 #[tauri::command]
@@ -165,8 +174,13 @@ pub(crate) fn in_runtime<T>(f: impl FnOnce() -> T) -> T {
 }
 
 #[tauri::command]
-pub fn submit_task(state: State<'_, AppState>, text: String, source: Option<String>) -> Result<Task, String> {
-    in_runtime(|| state.core.submit_task(&text, source.as_deref().unwrap_or("text")))
+pub async fn submit_task(app: AppHandle, text: String, source: Option<String>) -> Result<Task, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        in_runtime(|| state.core.submit_task(&text, source.as_deref().unwrap_or("text")))
+    })
+    .await
+    .map_err(|e| format!("提交任务失败：{e}"))?
 }
 
 #[tauri::command]
@@ -218,8 +232,13 @@ pub(crate) fn point_in_any(rects: &[[f64; 4]], x: f64, y: f64) -> bool {
 }
 
 #[tauri::command]
-pub fn start_talk(state: State<'_, AppState>) -> Result<(), String> {
-    in_runtime(|| state.core.start_talk())
+pub async fn start_talk(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        in_runtime(|| state.core.start_talk())
+    })
+    .await
+    .map_err(|e| format!("开始聆听失败：{e}"))?
 }
 
 #[tauri::command]
@@ -233,21 +252,31 @@ pub fn stop_speaking(state: State<'_, AppState>) {
 }
 
 #[tauri::command]
-pub fn tts_preview(state: State<'_, AppState>, text: String) -> Result<(), String> {
-    let cfg = state.core.config();
-    if cfg.tts.engine == TtsEngineKind::Off {
-        return Err("请先在「语音」里选择播报方式（Edge-TTS、macOS 自带或可配置 API），再试听。".into());
-    }
-    let key = resolve_secret(state.core.secrets().as_ref(), &cfg.tts.key_account());
-    let engine = qingluo_core::voice::tts::build_tts(&cfg.tts, key)?;
-    state.tts.set_engine(engine);
-    in_runtime(|| state.tts.speak(&text));
-    Ok(())
+pub async fn tts_preview(app: AppHandle, text: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let cfg = state.core.config();
+        if cfg.tts.engine == TtsEngineKind::Off {
+            return Err("请先在「语音」里选择播报方式（Edge-TTS、macOS 自带或可配置 API），再试听。".into());
+        }
+        let key = resolve_secret(state.core.secrets().as_ref(), &cfg.tts.key_account());
+        let engine = qingluo_core::voice::tts::build_tts(&cfg.tts, key)?;
+        state.tts.set_engine(engine);
+        in_runtime(|| state.tts.speak(&text));
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("试听失败：{e}"))?
 }
 
 #[tauri::command]
-pub fn start_live(state: State<'_, AppState>) -> Result<(), String> {
-    in_runtime(|| state.core.start_live())
+pub async fn start_live(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        in_runtime(|| state.core.start_live())
+    })
+    .await
+    .map_err(|e| format!("开始实时对话失败：{e}"))?
 }
 
 #[tauri::command]

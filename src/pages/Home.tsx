@@ -33,6 +33,7 @@ function ActiveTaskCard({ task }: { task: Task }) {
   const confirm = useApp((s) => s.confirm);
   const stopTask = useApp((s) => s.stopTask);
   const lastAnswer = useApp((s) => s.lastAnswer);
+  const planDelta = useApp((s) => s.planDelta);
   const config = useApp((s) => s.config);
   const [now, setNow] = useState(Date.now());
   const running = !["done", "failed", "stopped"].includes(task.status);
@@ -43,7 +44,8 @@ function ActiveTaskCard({ task }: { task: Task }) {
   }, [running]);
   const elapsed = running ? Math.max(0, now - task.createdAt) : (task.durationMs ?? (task.finishedAt ? task.finishedAt - task.createdAt : null));
   const answer = task.summary || (lastAnswer && lastAnswer.taskId === task.id ? lastAnswer.text : null);
-  const showAnswerCard = !running && !!answer;
+  const showAnswerCard = !!answer;
+  const liveTail = planDelta.trim().split("\n").filter(Boolean).slice(-1)[0] || "";
   return (
     <Card className="ql-fade-up" sx={{ p: 2.5, borderRadius: "16px", mb: 3 }}>
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
@@ -67,7 +69,11 @@ function ActiveTaskCard({ task }: { task: Task }) {
         <Box sx={{ mt: 2, height: 3, borderRadius: "8px", overflow: "hidden", background: `linear-gradient(90deg, ${t.surfaceContainerHigh} 0%, ${t.primary} 50%, ${t.surfaceContainerHigh} 100%)`, backgroundSize: "200% 100%", animation: "ql-shimmer 1.6s linear infinite" }} />
       )}
       <Box sx={{ mt: 2 }}>
-        {task.steps.length === 0 && running && <Typography sx={{ fontSize: 13.5, color: t.onSurfaceVariant }}>正在处理…</Typography>}
+        {task.steps.length === 0 && running && (
+          <Typography sx={{ fontSize: 13.5, color: t.onSurfaceVariant, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {liveTail ? `正在处理：${liveTail.slice(-80)}` : "正在处理…"}
+          </Typography>
+        )}
         <StepTimeline steps={task.steps} />
       </Box>
       {pendingConfirm && pendingConfirm.taskId === task.id && (

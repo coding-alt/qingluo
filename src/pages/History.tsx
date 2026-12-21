@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -19,6 +19,9 @@ export function History() {
   const submitTask = useApp((s) => s.submitTask);
   const setPage = useApp((s) => s.setPage);
   const historyVersion = useApp((s) => s.historyVersion);
+  const activeTask = useApp((s) => s.activeTask);
+  const deleteTask = useApp((s) => s.deleteTask);
+  const loadedOnce = useRef(false);
   const [query, setQuery] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,8 +41,13 @@ export function History() {
     }
   };
 
-  useEffect(() => { void load(query); /* eslint-disable-next-line */ }, [historyVersion]);
   useEffect(() => {
+    if (!loadedOnce.current) return;
+    void load(query);
+    // eslint-disable-next-line
+  }, [historyVersion]);
+  useEffect(() => {
+    if (!loadedOnce.current) { loadedOnce.current = true; void load(query); return; }
     const id = window.setTimeout(() => void load(query), 180);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line
@@ -58,7 +66,7 @@ export function History() {
   const removeTask = async () => {
     if (!selected) return;
     try {
-      await api.deleteTask(selected.id);
+      await deleteTask(selected.id);
       setDeleteOpen(false);
       setSelected(null);
       await load(query);
@@ -116,8 +124,8 @@ export function History() {
             </DialogTitle>
             <DialogContent dividers>
               {selected.prompt && selected.prompt !== selected.title && <Typography sx={{ fontSize: 13.5, color: t.onSurfaceVariant, mb: 1.5 }}>{selected.prompt}</Typography>}
-              {selected.summary && <Box sx={{ p: 1.5, borderRadius: "12px", bgcolor: t.primaryContainer, color: t.onPrimaryContainer, mb: 2 }}><Typography sx={{ fontSize: 14, fontWeight: 500 }}>{selected.summary}</Typography></Box>}
-              <StepTimeline steps={selected.steps} />
+              {selected.summary && <Box sx={{ p: 1.5, borderRadius: "12px", bgcolor: t.primaryContainer, color: t.onPrimaryContainer, mb: 2 }}><Typography sx={{ fontSize: 14, fontWeight: 500, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{selected.summary}</Typography></Box>}
+              <StepTimeline steps={selected.steps} max={10000} />
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 2 }}>
               <Button color="error" startIcon={<DeleteOutlineRoundedIcon />} onClick={() => setDeleteOpen(true)}>删除</Button>
@@ -125,7 +133,7 @@ export function History() {
               <Button
                 variant="contained"
                 startIcon={<ReplayRoundedIcon />}
-                disabled={!!useApp.getState().activeTask && !["done", "failed", "stopped"].includes(useApp.getState().activeTask!.status)}
+                disabled={!selected.prompt.trim() || (!!activeTask && !["done", "failed", "stopped"].includes(activeTask.status))}
                 onClick={() => { void submitTask(selected.prompt, "history"); setSelected(null); setPage("home"); }}
               >再运行一次</Button>
             </DialogActions>

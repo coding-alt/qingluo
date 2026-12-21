@@ -1,5 +1,5 @@
 use crate::commands::{parse_command, Command};
-use crate::config::{DeciderMode, PrivacyMode};
+use crate::config::PrivacyMode;
 use crate::core::{ActiveTask, CoreInner, ConfirmReply};
 use crate::executor::{self, ExecCtx};
 use crate::grounding::locate_local;
@@ -8,8 +8,7 @@ use crate::prompt::{build_system_prompt, build_user_turn, PlannerInput, StepSumm
 use crate::providers::ChatRequest;
 use crate::safety::{SafetyCategory, SafetyContext, SafetyGate, SafetyVerdict};
 use crate::types::*;
-use qingluo_platform::scale::{frame_to_screen, screen_rect_to_frame};
-use qingluo_platform::Platform;
+use qingluo_platform::scale::screen_rect_to_frame;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
@@ -568,10 +567,6 @@ pub(crate) async fn run_task_inner(
     if routine_instruction.is_none() && active.mode != Mode::Guide {
         let matched = core.instant.lock().unwrap().match_text(&active.prompt, (vw, vh), pointer, core.platform.os(), now_ms());
         if let Some(m) = matched {
-            let env = match &initial_frame {
-                Some(f) => build_env(core, active, f),
-                None => TurnEnv::default(),
-            };
             // Routine invocation: "运行例程 X" / "run X".
             if m.commands.len() == 1 {
                 if let Command::Open { target } = &m.commands[0] {
@@ -580,6 +575,18 @@ pub(crate) async fn run_task_inner(
                     }
                 }
             }
+            // AX tree + OCR 很慢；只有需要元素编号/文字定位的快捷指令才构建环境。
+            let needs_env = m.commands.iter().any(|c| matches!(
+                c,
+                Command::PressElement { .. } | Command::TypeElement { .. } | Command::FocusElement { .. } | Command::PointDescribe { .. }
+                    | Command::Draw(DrawOp::Label { element: Some(_), .. }) | Command::Draw(DrawOp::Card { element: Some(_), .. })
+            ));
+            let env = if needs_env {
+                match &initial_frame {
+                    Some(f) => build_env(core, active, f),
+                    None => TurnEnv::default(),
+                }
+            } else { TurnEnv::default() };
             let mut s = add_step(core, &active.task_id, { step_idx += 1; step_idx }, StepKind::Plan, format!("识别为快捷指令：{}", m.label), None, StepStatus::Done);
             finish_step(core, &mut s, StepStatus::Done, Some("无需调用模型，毫秒级执行".into()), Some("noop".into()));
             let mut subtasks = Vec::new();
@@ -607,7 +614,7 @@ pub(crate) async fn run_task_inner(
     let mut refresh_target = active.private_app.is_none() && active.target.as_ref().map(crate::core::is_self_target).unwrap_or(true);
     let deadline = tokio::time::Instant::now() + Duration::from_secs(cfg.max_seconds.max(1));
     let mut history: Vec<StepSummary> = Vec::new();
-    let mut subtasks: Vec<(String, bool)> = Vec::new();
+    let subtasks: Vec<(String, bool)> = Vec::new();
     let mut instruction = routine_instruction;
     let mut turns = 0u32;
     let max_turns = cfg.max_turns.max(1);
@@ -716,7 +723,7 @@ pub(crate) async fn run_task_inner(
         };
 
         let dispatch_start = Instant::now();
-        let (mut rx, mut stream_handle) = stream_turn(active.setup.backend.clone(), req);
+        let (mut rx, stream_handle) = stream_turn(active.setup.backend.clone(), req);
         let (line_tx, line_rx) = unbounded_channel::<String>();
         let exec_handle = tokio::spawn(consume_lines(core.clone(), active.clone(), env.clone(), held_keys.clone(), held_mouse.clone(), line_rx, step_idx));
 
@@ -901,7 +908,7 @@ mod tests {
     use crate::config::AppConfig;
     use crate::secrets::MemoryStore;
     use crate::store::Store as SqlStore;
-    use qingluo_platform::MockPlatform;
+    use qingluo_platform::{MockPlatform, Platform};
 
     fn press_send_backend() -> Arc<ScriptedBackend> {
         ScriptedBackend::new(vec![vec!["press #1".into()], vec!["done \"消息已发送\"".into()]])

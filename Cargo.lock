@@ -2404,7 +2404,7 @@ checksum = "9d5207175643fe365c695fd1305b42d6092df342c55a9e9468fed7f65b6ad54f"
 
 [[package]]
 name = "qingluo-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2422,7 +2422,7 @@ dependencies = [
 
 [[package]]
 name = "qingluo-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2455,7 +2455,7 @@ dependencies = [
 
 [[package]]
 name = "qingluo-platform"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "accessibility-sys",
  "arboard",

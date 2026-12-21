@@ -1,7 +1,7 @@
 {
   "name": "qingluo",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "轻落 — 听懂中文指令的语音与屏幕操作助手（桌面端前端）",
   "scripts": {

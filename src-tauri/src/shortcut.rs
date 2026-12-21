@@ -11,7 +11,6 @@ pub fn register(app: &AppHandle, accel: &str) -> Result<(), String> {
     gs.on_shortcut(shortcut, |app, _shortcut, event| match event.state {
         ShortcutState::Pressed => on_pressed(app),
         ShortcutState::Released => on_released(app),
-        _ => {}
     })
     .map_err(|e| format!("无法注册全局快捷键「{accel}」：{e}（可能已被其他应用占用）"))?;
     if let Some(st) = app.try_state::<AppState>() {

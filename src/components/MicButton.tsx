@@ -28,6 +28,7 @@ export function MicButton({ size = "medium" }: { size?: "small" | "medium" | "la
         role="button"
         tabIndex={0}
         aria-label={talking ? "结束说话" : "开始说话"}
+        aria-pressed={talking}
         onPointerDown={(e: React.PointerEvent) => {
           if (!hold) return;
           e.preventDefault();
@@ -42,10 +43,10 @@ export function MicButton({ size = "medium" }: { size?: "small" | "medium" | "la
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             if (!hold) { if (talking) void stopTalk(); else void startTalk(); }
-            else if (e.key === " " && !e.repeat) beginHold();
+            else if (!e.repeat) beginHold();
           }
         }}
-        onKeyUp={(e: React.KeyboardEvent) => { if (e.key === " ") endHold(); }}
+        onKeyUp={(e: React.KeyboardEvent) => { if (e.key === " " || e.key === "Enter") endHold(); }}
         sx={{
           width: px, height: px, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", position: "relative", flexShrink: 0,
           bgcolor: talking ? t.error : t.primary, color: talking ? t.onError : t.onPrimary, transition: "background-color 200ms, transform 160ms",

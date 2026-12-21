@@ -36,6 +36,12 @@ export function ConfirmCard({ request, onResolve, totalS = 30 }: { request: Conf
   const theme = useTheme();
   const t = theme.tokens;
   const { seconds, fraction } = useCountdown(request.expiresAtMs, totalS);
+  const [busy, setBusy] = useState(false);
+  const resolve = (approved: boolean, reason?: string) => {
+    if (busy) return;
+    setBusy(true);
+    onResolve(request.id, approved, reason);
+  };
   const payment = request.category === "payment";
   const accent = payment ? t.error : t.tertiary;
   const container = payment ? t.errorContainer : t.tertiaryContainer;
@@ -54,8 +60,8 @@ export function ConfirmCard({ request, onResolve, totalS = 30 }: { request: Conf
       </Box>
       <LinearProgress variant="determinate" value={fraction * 100} sx={{ mt: 1.5, bgcolor: `${accent}22`, "& .MuiLinearProgress-bar": { bgcolor: accent } }} />
       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 1.75 }}>
-        <Button variant="outlined" onClick={() => onResolve(request.id, false, "你点击了「取消」")} sx={{ color: t.onSurface, borderColor: t.outline }}>取消</Button>
-        <Button variant="contained" onClick={() => onResolve(request.id, true)} sx={{ bgcolor: accent, color: payment ? t.onError : "#FFFFFF", "&:hover": { bgcolor: accent, filter: "brightness(0.95)" } }}>
+        <Button variant="outlined" disabled={busy} onClick={() => resolve(false, "你点击了「取消」")} sx={{ color: t.onSurface, borderColor: t.outline }}>取消</Button>
+        <Button variant="contained" disabled={busy} onClick={() => resolve(true)} sx={{ bgcolor: accent, color: payment ? t.onError : "#FFFFFF", "&:hover": { bgcolor: accent, filter: "brightness(0.95)" } }}>
           {payment ? "确认支付" : "确认"}
         </Button>
       </Box>

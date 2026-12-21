@@ -65,6 +65,7 @@ interface AppStore {
   toggleLive(): Promise<void>;
   stopLive(): Promise<void>;
   refreshTasks(query?: string): Promise<void>;
+  deleteTask(id: string): Promise<void>;
   saveKey(account: string, key: string): Promise<void>;
   deleteKey(account: string): Promise<void>;
   refreshRoutines(): Promise<void>;
@@ -125,19 +126,20 @@ export const useApp = create<AppStore>((set, get) => ({
     if (initialized) return;
     initialized = true;
     try {
+      // Subscribe before reading the snapshot so events emitted during bootstrap are not lost.
+      if (!unlisten) unlisten = await onCoreEvent((ev) => get().applyEvent(ev));
       const b = await api.bootstrap();
       const p = new URLSearchParams(window.location.search);
       set({
-        ready: true, boot: b, config: b.config, mode: b.mode, companion: b.companion, activeTask: b.activeTask, tasks: b.tasks,
+        ready: true, error: null, boot: b, config: b.config, mode: b.mode, companion: b.companion, activeTask: b.activeTask, tasks: b.tasks,
         routines: b.routines, notes: b.notes, memories: b.memories, presets: b.presets, permissions: b.permissions, targets: b.targets,
         control: b.control, liveActive: b.liveActive, talking: b.talking, speechModels: b.speechModels, hasKeys: b.hasKeys, planner: b.planner,
         pendingConfirm: b.pendingConfirm, onboarding: !b.config.onboardingDone && p.get("window") == null,
         partial: b.talking ? (b.partial || "") : "",
         overlayVisible: b.companion !== "idle" || b.talking || b.liveActive,
       });
-      if (unlisten) unlisten();
-      unlisten = await onCoreEvent((ev) => get().applyEvent(ev));
     } catch (e) {
+      initialized = false;
       set({ ready: true, error: String(e) });
     }
   },
@@ -146,9 +148,12 @@ export const useApp = create<AppStore>((set, get) => ({
     try {
       const b = await api.bootstrap();
       set({
-        boot: b, config: b.config, mode: b.mode, tasks: b.tasks, routines: b.routines, notes: b.notes, memories: b.memories,
-        presets: b.presets, permissions: b.permissions, targets: b.targets, control: b.control, speechModels: b.speechModels,
-        hasKeys: b.hasKeys, planner: b.planner,
+        boot: b, config: b.config, mode: b.mode, companion: b.companion, activeTask: b.activeTask, tasks: b.tasks,
+        routines: b.routines, notes: b.notes, memories: b.memories, presets: b.presets, permissions: b.permissions,
+        targets: b.targets, control: b.control, liveActive: b.liveActive, talking: b.talking, speechModels: b.speechModels,
+        hasKeys: b.hasKeys, planner: b.planner, pendingConfirm: b.pendingConfirm,
+        partial: b.talking ? (b.partial || "") : "",
+        overlayVisible: b.companion !== "idle" || b.talking || b.liveActive || !!get().lastAnswer,
       });
     } catch (e) {
       get().toast("error", `刷新失败：${e}`);
@@ -172,10 +177,16 @@ export const useApp = create<AppStore>((set, get) => ({
       }
       case "task_updated": {
         const exists = s.tasks.some((t) => t.id === ev.task.id);
+        const sameActive = s.activeTask?.id === ev.task.id;
+        const prevSteps = sameActive ? s.activeTask!.steps : [];
+        const merged = { ...ev.task, steps: ev.task.steps.length ? ev.task.steps : prevSteps };
+        const activeFinished = !s.activeTask || ["done", "failed", "stopped"].includes(s.activeTask.status);
+        const incomingRunning = !["done", "failed", "stopped"].includes(ev.task.status);
+        const nextActive = sameActive ? merged : (activeFinished && incomingRunning ? merged : s.activeTask);
         set({
-          tasks: exists ? s.tasks.map((t) => (t.id === ev.task.id ? { ...ev.task, steps: ev.task.steps.length ? ev.task.steps : t.steps } : t)) : [ev.task, ...s.tasks],
-          activeTask: s.activeTask && s.activeTask.id !== ev.task.id && !s.activeTask.status.startsWith("done") && s.activeTask.status !== "failed" && s.activeTask.status !== "stopped" ? s.activeTask : { ...ev.task, steps: ev.task.steps.length ? ev.task.steps : (s.activeTask?.id === ev.task.id ? s.activeTask.steps : []) },
-          planDelta: "", lastAnswer: s.activeTask?.id === ev.task.id ? s.lastAnswer : null,
+          tasks: exists ? s.tasks.map((t) => (t.id === ev.task.id ? merged : t)) : [merged, ...s.tasks],
+          activeTask: nextActive,
+          planDelta: sameActive ? "" : s.planDelta,
         });
         break;
       }
@@ -186,8 +197,15 @@ export const useApp = create<AppStore>((set, get) => ({
           const updated = mergeStep(at, ev.step);
           set({ activeTask: updated, tasks: s.tasks.map((t) => (t.id === updated.id ? updated : t)) });
         } else if (!at) {
-          // A task was started elsewhere (CLI / MCP / routine): attach it.
+          // A task was started elsewhere (CLI / MCP / routine): attach it, then fill in its real metadata.
           set({ activeTask: { id: ev.task_id, title: "", prompt: "", mode: s.mode, source: "", status: "running", createdAt: Date.now(), steps: [ev.step], routineSaved: false } });
+          void api.getTask(ev.task_id).then((full) => {
+            if (!full) return;
+            set((st) => ({
+              tasks: st.tasks.some((t) => t.id === full.id) ? st.tasks.map((t) => (t.id === full.id ? full : t)) : [full, ...st.tasks],
+              activeTask: st.activeTask && st.activeTask.id === full.id ? { ...full, steps: full.steps.length >= st.activeTask.steps.length ? full.steps : st.activeTask.steps } : st.activeTask,
+            }));
+          }).catch(() => undefined);
         }
         break;
       }
@@ -203,6 +221,7 @@ export const useApp = create<AppStore>((set, get) => ({
         break;
       }
       case "say":
+        if (ev.text.trim()) set({ lastAnswer: { taskId: ev.task_id, text: ev.text }, overlayVisible: true });
         break;
       case "answer":
         set({ lastAnswer: { taskId: ev.task_id, text: ev.text }, overlayVisible: true });
@@ -216,7 +235,16 @@ export const useApp = create<AppStore>((set, get) => ({
         break;
       case "task_finished": {
         const at = s.activeTask && s.activeTask.id === ev.task_id ? { ...s.activeTask, status: ev.status, summary: ev.summary } : s.activeTask;
-        set({ activeTask: at, historyVersion: s.historyVersion + 1 });
+        const finishedAnswer = ev.summary.trim();
+        const sameActive = s.activeTask?.id === ev.task_id;
+        const showFinished = !!finishedAnswer && (sameActive || !s.lastAnswer || s.lastAnswer.taskId === ev.task_id);
+        set({
+          tasks: s.tasks.map((t) => (t.id === ev.task_id ? { ...t, status: ev.status, summary: ev.summary } : t)),
+          activeTask: at,
+          lastAnswer: showFinished ? { taskId: ev.task_id, text: ev.summary } : s.lastAnswer,
+          overlayVisible: showFinished ? true : s.overlayVisible,
+          historyVersion: s.historyVersion + 1,
+        });
         void api.getTask(ev.task_id).then((full) => {
           if (!full) return;
           set((st) => ({ tasks: st.tasks.some((t) => t.id === full.id) ? st.tasks.map((t) => (t.id === full.id ? full : t)) : [full, ...st.tasks], activeTask: st.activeTask && st.activeTask.id === full.id ? full : st.activeTask }));
@@ -286,11 +314,16 @@ export const useApp = create<AppStore>((set, get) => ({
       get().toast("warn", "当前任务尚未结束。");
       return;
     }
+    const prev = get();
+    const snapshot = { lastAnswer: prev.lastAnswer, planDelta: prev.planDelta, draws: prev.draws, activeTask: prev.activeTask, overlayVisible: prev.overlayVisible };
     try {
-      const cur = get();
-      set({ lastAnswer: null, planDelta: "", draws: [], activeTask: null, overlayVisible: cur.companion !== "idle" || cur.talking || cur.liveActive });
+      set({ lastAnswer: null, planDelta: "", draws: [], activeTask: null, overlayVisible: prev.companion !== "idle" || prev.talking || prev.liveActive });
       await api.submitTask(t, source);
     } catch (e) {
+      set((cur) => {
+        const untouched = !cur.activeTask;
+        return untouched ? snapshot : {};
+      });
       get().toast("error", String(e));
     }
   },
@@ -330,6 +363,17 @@ export const useApp = create<AppStore>((set, get) => ({
       const tasks = await api.listTasks(query);
       set({ tasks });
     } catch (e) { get().toast("error", String(e)); }
+  },
+
+  async deleteTask(id) {
+    try {
+      await api.deleteTask(id);
+      set((s) => ({
+        tasks: s.tasks.filter((t) => t.id !== id),
+        activeTask: s.activeTask?.id === id ? null : s.activeTask,
+        historyVersion: s.historyVersion + 1,
+      }));
+    } catch (e) { get().toast("error", String(e)); throw e; }
   },
 
   async saveKey(account, key) {

@@ -11,6 +11,7 @@ const LIVE_LABELS: Record<string, string> = {
   thinking: "思考中…",
   speaking: "正在说话…",
   tool: "处理中…",
+  interrupted: "已打断",
   error: "出错了",
 };
 

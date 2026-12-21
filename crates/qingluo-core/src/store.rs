@@ -1,4 +1,4 @@
-use crate::types::{AppNote, MemoryItem, Mode, Routine, RoutineStep, StepKind, StepRecord, StepStatus, Task, TaskStatus};
+use crate::types::{AppNote, MemoryItem, Mode, Routine, StepKind, StepRecord, StepStatus, Task, TaskStatus};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
 use std::sync::Mutex;
@@ -300,6 +300,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::RoutineStep;
 
     fn store() -> Store { Store::open(Path::new(":memory:")).unwrap() }
 

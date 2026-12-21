@@ -2,7 +2,7 @@ use crate::config::*;
 use crate::decision::DecisionEngine;
 use crate::instant::InstantParser;
 use crate::providers::demo::DemoProvider;
-use crate::providers::presets::{curated_models, preset_by_id, vision_for, ModelInfo, Region};
+use crate::providers::presets::{curated_models, preset_by_id, vision_for, ModelInfo};
 use crate::providers::{ChatBackend, OpenAiCompat};
 use crate::secrets::{resolve_secret, SecretStore};
 use crate::store::Store;
@@ -453,7 +453,7 @@ impl CoreInner {
         let tx = self.confirm_waiters.lock().unwrap().remove(id);
         match tx {
             Some(tx) => {
-                let reason = reason.map(|s| s.to_string()).unwrap_or_else(|| if approved { "你点击了「立即执行」".into() } else { "你点击了「取消」".into() });
+                let reason = reason.map(|s| s.to_string()).unwrap_or_else(|| if approved { "你点击了「确认」".into() } else { "你点击了「取消」".into() });
                 let _ = tx.send(ConfirmReply { approved, reason });
                 true
             }
