@@ -619,6 +619,8 @@ pub(crate) async fn run_task_inner(
     let mut turns = 0u32;
     let max_turns = cfg.max_turns.max(1);
     let mut last_frame_sig: Option<u64> = None;
+    let mut last_turn_acted = false;
+    let mut no_progress_turns = 0u32;
     // The frame captured for the instant-command check is still fresh for the first planner turn.
     let mut initial_frame_valid = initial_frame.is_some();
     let mut stream_hint: Option<String> = None;
@@ -661,6 +663,17 @@ pub(crate) async fn run_task_inner(
         let frame_sig = { let mut h = DefaultHasher::new(); frame.jpeg.hash(&mut h); h.finish() };
         let frame_unchanged = last_frame_sig == Some(frame_sig);
         last_frame_sig = Some(frame_sig);
+        if frame_unchanged {
+            if last_turn_acted { no_progress_turns += 1; } else { no_progress_turns = 0; }
+        } else {
+            no_progress_turns = 0;
+        }
+        let no_progress_limit = 4u32;
+        if no_progress_turns >= no_progress_limit {
+            return Ok(TaskOutcome::stopped(format!(
+                "连续 {no_progress_turns} 次操作后画面都没有变化，任务已停止。当前窗口可能不支持自动操作，可以手动处理，或把任务拆小一点再试。"
+            )));
+        }
         let notes: Vec<String> = if cfg.app_notes_enabled {
             match &active.target {
                 Some(t) => {
@@ -691,7 +704,11 @@ pub(crate) async fn run_task_inner(
             extra_parts.push(format!("提醒：你已经连续等待了 {trailing_waits} 次，画面仍没有新的变化。不要继续 wait；请直接根据当前画面执行下一步（点击、输入、滚动等），或者用 say/done 说明当前情况。"));
         }
         if frame_unchanged {
-            extra_parts.push("提醒：上一轮操作后截图完全没有变化，相关命令很可能没有生效。不要重复同一条命令；优先改用元素编号 #N 或另一种方法，或者直接根据当前画面作答并输出 done。".into());
+            if no_progress_turns >= 2 {
+                extra_parts.push(format!("提醒：已经连续 {no_progress_turns} 次操作后截图完全没有变化，说明这些操作没有生效。不要再重复相同命令；请换用其他方法，或者直接根据当前画面用 say/card 回答并输出 done。"));
+            } else {
+                extra_parts.push("提醒：上一轮操作后截图完全没有变化，相关命令很可能没有生效。不要重复同一条命令；优先改用元素编号 #N 或另一种方法，或者直接根据当前画面作答并输出 done。".into());
+            }
         }
         let extra_context = if extra_parts.is_empty() { None } else { Some(extra_parts.join("\n")) };
 
@@ -836,6 +853,7 @@ pub(crate) async fn run_task_inner(
             }
         }
         let answer_only = answer_only_summary(&result.history);
+        last_turn_acted = result.history.iter().any(|h| parse_command(&h.line).map(|c| c.is_acting()).unwrap_or(false));
         history.extend(result.history);
         let had_history = !history.is_empty();
         let terminal_flow = matches!(result.flow, LineFlow::Done(_) | LineFlow::Fatal(..));
@@ -1381,6 +1399,45 @@ mod tests {
         assert_eq!(status, TaskStatus::Stopped);
         assert!(summary.contains("连续等待"), "{summary}");
         assert_eq!(backend.requests().len(), 6, "不应无限等待耗尽全部轮数");
+    }
+
+    #[tokio::test]
+    async fn repeated_actions_without_visible_change_stop_early() {
+        let backend = ScriptedBackend::new(vec![vec!["click 10 20".into()]]);
+        let (core, _platform, _store, _dir) = test_core_with(Mode::Background, backend.clone(), |c| c.max_turns = 12);
+        let mut rx = core.subscribe();
+        let task = core.submit_task("整理一下页面内容", "text").unwrap();
+        let (status, summary) = wait_task_finished(&mut rx, &task.id, 3000).await.unwrap();
+        assert_eq!(status, TaskStatus::Stopped);
+        assert!(summary.contains("画面都没有变化"), "{summary}");
+        let reqs = backend.requests();
+        assert!(reqs.len() <= 5, "应在耗尽全部轮数前停止：{}", reqs.len());
+        assert!(reqs.iter().any(|r| r.user_text.contains("连续 2 次操作后截图完全没有变化")), "应明确提醒模型操作未生效：{reqs:?}");
+    }
+
+    #[tokio::test]
+    async fn changing_frames_reset_no_progress_guard() {
+        let backend = ScriptedBackend::new(vec![
+            vec!["click 10 20".into()],
+            vec!["click 30 40".into()],
+            vec!["click 50 60".into()],
+            vec!["click 70 80".into()],
+            vec!["click 90 100".into()],
+            vec!["say \"已完成\"".into()],
+        ]);
+        let (core, platform, _store, _dir) = test_core_with(Mode::Background, backend.clone(), |c| c.max_turns = 12);
+        platform.frames.lock().unwrap().clear();
+        for i in 0..8u8 {
+            let mut f = qingluo_platform::mock::mock_frame();
+            f.jpeg = vec![0xff, 0xd8, i, 0xd9];
+            platform.push_frame(f);
+        }
+        let mut rx = core.subscribe();
+        let task = core.submit_task("依次点几个地方", "text").unwrap();
+        let (status, summary) = wait_task_finished(&mut rx, &task.id, 3000).await.unwrap();
+        assert_eq!(status, TaskStatus::Done);
+        assert_eq!(summary, "已完成");
+        assert_eq!(backend.requests().len(), 6);
     }
 
     #[tokio::test]

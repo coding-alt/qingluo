@@ -26,8 +26,9 @@ export function ModeSegmented() {
   const active = useApp((s) => s.activeTask);
   const busy = !!active && !["done", "failed", "stopped"].includes(active.status);
   const driveAllowed = !!config?.driveAllowed;
+  const dark = theme.palette.mode === "dark";
   return (
-    <Box role="radiogroup" aria-label="运行模式" sx={{ display: "inline-flex", p: 0.5, gap: 0.5, borderRadius: "999px", bgcolor: t.surfaceContainer, border: `1px solid ${t.outlineVariant}`, opacity: busy ? 0.6 : 1 }}>
+    <Box role="radiogroup" aria-label="运行模式" sx={{ display: "inline-flex", p: "3px", gap: "2px", borderRadius: "8px", bgcolor: t.surfaceContainerHigh, opacity: busy ? 0.6 : 1 }}>
       {MODES.map((m) => {
         const selected = mode === m.key;
         const locked = m.key === "drive" && !driveAllowed;
@@ -47,9 +48,12 @@ export function ModeSegmented() {
                   void setMode(m.key);
                 }}
                 sx={{
-                  display: "flex", alignItems: "center", gap: 0.75, px: 1.75, height: 34, borderRadius: "999px", fontSize: 13.5, fontWeight: 650,
-                  color: selected ? t.onPrimary : t.onSurfaceVariant, bgcolor: selected ? t.primary : "transparent", transition: "background-color 200ms, color 200ms",
-                  "&:hover": { bgcolor: selected ? t.primary : t.surfaceContainerHigh }, "&.Mui-disabled": { color: t.outline },
+                  display: "flex", alignItems: "center", gap: 0.75, px: 1.75, height: 32, borderRadius: "6px", fontSize: 13, fontWeight: selected ? 600 : 400,
+                  color: selected ? t.primary : t.onSurfaceVariant, bgcolor: selected ? t.surfaceContainerLowest : "transparent",
+                  boxShadow: selected ? (dark ? "0 1px 2px rgba(0,0,0,0.35)" : "0 1px 3px rgba(0,0,0,0.10)") : "none",
+                  transition: "background-color 160ms, color 160ms, box-shadow 160ms",
+                  "&:hover": { color: selected ? t.primary : t.onSurface, bgcolor: selected ? t.surfaceContainerLowest : (dark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)") },
+                  "&.Mui-disabled": { color: t.outline },
                 }}
               >
                 {locked ? <LockRoundedIcon sx={{ fontSize: 15 }} /> : m.icon}

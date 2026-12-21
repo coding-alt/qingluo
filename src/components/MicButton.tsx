@@ -14,8 +14,8 @@ export function MicButton({ size = "medium" }: { size?: "small" | "medium" | "la
   const startTalk = useApp((s) => s.startTalk);
   const stopTalk = useApp((s) => s.stopTalk);
   const hold = (config?.talkStyle || "hold") === "hold";
-  const px = size === "large" ? 56 : size === "small" ? 36 : 44;
-  const iconSize = size === "large" ? 28 : size === "small" ? 18 : 22;
+  const px = size === "large" ? 52 : size === "small" ? 32 : 40;
+  const iconSize = size === "large" ? 25 : size === "small" ? 16 : 20;
   // 按住说话：用本地 ref 记录本次按下，松开时无条件结束——不依赖后端事件是否已经回到前端，
   // 避免快速点按或事件延迟时“松开了还在录音”。
   const holding = useRef(false);
@@ -50,8 +50,8 @@ export function MicButton({ size = "medium" }: { size?: "small" | "medium" | "la
         sx={{
           width: px, height: px, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", position: "relative", flexShrink: 0,
           bgcolor: talking ? t.error : t.primary, color: talking ? t.onError : t.onPrimary, transition: "background-color 200ms, transform 160ms",
-          boxShadow: talking ? `0 0 0 6px ${t.error}33` : "none", "&:hover": { filter: "brightness(1.05)" }, "&:active": { transform: "scale(0.96)" },
-          "&:focus-visible": { outline: `3px solid ${t.primary}`, outlineOffset: 3 },
+          boxShadow: talking ? `0 0 0 5px ${t.error}26` : "none", "&:hover": { bgcolor: talking ? t.error : t.primaryHover }, "&:active": { transform: "scale(0.96)", bgcolor: talking ? t.error : t.primaryPressed },
+          "&:focus-visible": { outline: `2px solid ${t.primary}`, outlineOffset: 2 },
           ...(talking ? { animation: "ql-pulse 1.2s ease-in-out infinite" } : {}),
         }}
       >

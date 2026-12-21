@@ -67,8 +67,8 @@ export function ShortcutRecorder({ value, os, onChange }: { value: string; os: "
   return (
     <Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-        <Box sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", height: 44, px: 2.5, borderRadius: "12px", bgcolor: recording ? t.primaryContainer : t.surfaceContainer, border: `1.5px solid ${recording ? t.primary : t.outlineVariant}`, minWidth: 180 }}>
-          <Box component="kbd" className="ql-mono" sx={{ fontSize: 15, fontWeight: 700, color: recording ? t.onPrimaryContainer : t.onSurface }}>
+        <Box sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", height: 38, px: 2, borderRadius: "6px", bgcolor: recording ? t.primaryContainer : t.surfaceContainer, border: `1px solid ${recording ? t.primary : t.outlineVariant}`, minWidth: 168 }}>
+          <Box component="kbd" className="ql-mono" sx={{ fontSize: 14, fontWeight: 600, color: recording ? t.primary : t.onSurface }}>
             {recording ? "请按下快捷键…" : prettyShortcut(value)}
           </Box>
         </Box>

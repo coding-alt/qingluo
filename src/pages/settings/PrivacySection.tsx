@@ -49,7 +49,7 @@ export function PrivacySection() {
           <Button variant="outlined" startIcon={<FileDownloadRoundedIcon />} disabled={busy} onClick={() => void exportData()}>导出数据</Button>
           <Button variant="outlined" color="error" startIcon={<DeleteForeverRoundedIcon />} disabled={busy} onClick={() => setDeleting(true)}>删除全部数据</Button>
         </Box>
-        {exported && <Alert severity="success" sx={{ mt: 1.5, borderRadius: "12px" }}>已导出到 {exported}</Alert>}
+        {exported && <Alert severity="success" sx={{ mt: 1.5 }}>已导出到 {exported}</Alert>}
       </Card>
 
       <Dialog open={deleting} onClose={() => setDeleting(false)} maxWidth="xs" fullWidth>

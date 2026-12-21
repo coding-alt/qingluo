@@ -128,7 +128,7 @@ export function TitleBar() {
       data-tauri-drag-region
       onDoubleClick={() => void toggleMaximizeMain()}
       sx={{
-        height: mac ? 40 : 36,
+        height: mac ? 42 : 38,
         flexShrink: 0,
         display: "flex",
         alignItems: "center",

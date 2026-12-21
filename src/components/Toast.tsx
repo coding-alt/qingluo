@@ -12,7 +12,7 @@ export function ToastHost() {
           key={n.id}
           severity={n.level === "error" ? "error" : n.level === "warn" ? "warning" : "info"}
           className="ql-fade-up"
-          sx={{ pointerEvents: "auto", borderRadius: "12px", boxShadow: 6, alignItems: "center", py: 0.25, pr: 0.5 }}
+          sx={{ pointerEvents: "auto", borderRadius: "8px", boxShadow: "0 6px 20px rgba(0,0,0,0.14)", alignItems: "center", py: 0.25, pr: 0.5, minWidth: 260 }}
           action={<IconButton size="small" onClick={() => dismiss(n.id)} aria-label="关闭提示"><CloseRoundedIcon fontSize="small" /></IconButton>}
         >
           {n.message}

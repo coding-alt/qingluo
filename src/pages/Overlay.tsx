@@ -10,7 +10,7 @@ const STATE_COLOR: Record<CompanionState, (t: { primary: string; tertiary: strin
   listening: (t) => t.primary,
   thinking: (t) => t.tertiary,
   working: (t) => t.primary,
-  paused: () => "#F2A93B",
+  paused: () => "#E37318",
   error: (t) => t.error,
   done: (t) => t.success,
 };
@@ -146,26 +146,27 @@ function DrawLayer({ ops, map, onDismissCard }: { ops: DrawOp[]; map: (x: number
   );
 }
 
-/** Model-generated answer card. Measures its own size and keeps the whole card inside the screen,
- *  including the bottom edge, scrolling internally when the content is taller than the viewport. */
+/** Model-generated answer card. Fixed header keeps the close button reachable while the body
+ *  scrolls; the card stays inside the screen and uses a comfortable reading width. */
 function FloatingCard({ x, y, text, onDismiss }: { x: number; y: number; text: string; onDismiss: () => void }) {
   const theme = useTheme();
   const t = theme.tokens;
+  const dark = theme.palette.mode === "dark";
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState(() => ({
     left: Math.max(12, x),
     top: Math.max(12, y),
-    width: Math.min(320, Math.max(200, window.innerWidth - 24)),
-    maxHeight: Math.max(120, window.innerHeight - 24),
+    width: Math.min(400, Math.max(240, window.innerWidth - 24)),
+    maxHeight: Math.max(120, Math.min(480, window.innerHeight - 24)),
   }));
   useLayoutEffect(() => {
     const update = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const width = Math.min(320, Math.max(200, vw - 24));
-      const maxHeight = Math.max(120, vh - 24);
+      const width = Math.min(400, Math.max(240, vw - 24));
+      const maxHeight = Math.max(120, Math.min(480, vh - 24));
       const el = ref.current;
-      const height = el ? Math.min(Math.max(el.scrollHeight, 80), maxHeight) : 120;
+      const height = el ? Math.min(Math.max(el.offsetHeight, 100), maxHeight) : 140;
       const left = Math.min(Math.max(12, x), Math.max(12, vw - width - 12));
       const top = Math.min(Math.max(12, y), Math.max(12, vh - height - 12));
       setPos((p) => (p.left === left && p.top === top && p.width === width && p.maxHeight === maxHeight ? p : { left, top, width, maxHeight }));
@@ -177,10 +178,16 @@ function FloatingCard({ x, y, text, onDismiss }: { x: number; y: number; text: s
     return () => { ro?.disconnect(); window.removeEventListener("resize", update); };
   }, [x, y, text]);
   return (
-    <Box ref={ref} className="ql-pop" data-overlay-tip sx={{ pointerEvents: "auto", position: "absolute", left: pos.left, top: pos.top, width: pos.width, maxWidth: "calc(100vw - 24px)", maxHeight: pos.maxHeight, overflowY: "auto", p: 2, pr: 5, borderRadius: "16px", bgcolor: t.surfaceContainerHigh, color: t.onSurface, boxShadow: "0 8px 28px rgba(0,0,0,0.22)", border: `1px solid ${t.outlineVariant}` }}>
-      <Typography sx={{ fontSize: 12, fontWeight: 700, color: t.primary, mb: 0.5, letterSpacing: "0.04em" }}>小落</Typography>
-      <Typography sx={{ fontSize: 14.5, lineHeight: 1.65, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{text}</Typography>
-      <Box component="button" type="button" aria-label="关闭卡片" title="关闭" onClick={onDismiss} sx={{ position: "absolute", top: 8, right: 8, width: 26, height: 26, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", color: t.onSurfaceVariant, fontSize: 18, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center", "&:hover": { bgcolor: t.surfaceContainerHighest, color: t.onSurface } }}>×</Box>
+    <Box ref={ref} className="ql-pop" data-overlay-tip sx={{ pointerEvents: "auto", position: "absolute", left: pos.left, top: pos.top, width: pos.width, maxWidth: "calc(100vw - 24px)", maxHeight: pos.maxHeight, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "12px", bgcolor: t.surfaceContainerLow, color: t.onSurface, boxShadow: dark ? "0 8px 28px rgba(0,0,0,0.5)" : "0 8px 24px rgba(0,0,0,0.14)", border: `1px solid ${t.outlineVariant}` }}>
+      <Box sx={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 1, pl: 2, pr: 1.25, py: 1.25, borderBottom: `1px solid ${t.outlineVariant}` }}>
+        <Box sx={{ width: 20, height: 20, borderRadius: "50%", bgcolor: t.primary, color: t.onPrimary, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 600 }}>落</Box>
+        <Typography sx={{ fontSize: 13, fontWeight: 600, color: t.onSurface }}>小落</Typography>
+        <Box sx={{ flex: 1 }} />
+        <Box component="button" type="button" aria-label="关闭卡片" title="关闭" onClick={onDismiss} sx={{ width: 26, height: 26, borderRadius: "6px", border: "none", background: "transparent", cursor: "pointer", color: t.onSurfaceVariant, fontSize: 18, lineHeight: 1, display: "flex", alignItems: "center", justifyContent: "center", transition: "background-color 160ms, color 160ms", "&:hover": { bgcolor: t.surfaceContainerHigh, color: t.onSurface } }}>×</Box>
+      </Box>
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", px: 2, pt: 1.5, pb: 2.5 }}>
+        <Typography sx={{ fontSize: 14, lineHeight: 1.75, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{text}</Typography>
+      </Box>
     </Box>
   );
 }
@@ -228,7 +235,7 @@ function Companion({ state, color }: { state: CompanionState; color: string }) {
           {[0, 1, 2, 3, 4].map((i) => <Box key={i} sx={{ width: 3, height: 14, borderRadius: "8px", bgcolor: color, animation: `ql-wave 0.8s ease-in-out ${i * 0.1}s infinite`, transformOrigin: "bottom" }} />)}
         </Box>
       )}
-      {state !== "idle" && <Box sx={{ position: "absolute", top: -4, right: -2, px: 0.75, py: 0.1, borderRadius: "999px", bgcolor: t.surfaceContainerHighest, color: t.onSurface, fontSize: 10.5, fontWeight: 700, border: `1px solid ${t.outlineVariant}`, whiteSpace: "nowrap" }}>
+      {state !== "idle" && <Box sx={{ position: "absolute", top: -4, right: -2, px: 0.75, py: 0.1, borderRadius: "6px", bgcolor: t.surfaceContainerLow, color: t.onSurfaceVariant, fontSize: 10.5, fontWeight: 500, border: `1px solid ${t.outlineVariant}`, whiteSpace: "nowrap" }}>
         {{ idle: "待命", listening: "聆听中", thinking: "思考中", working: "执行中", paused: "等确认", error: "出错了", done: "完成" }[state]}
       </Box>}
     </Box>
@@ -264,6 +271,8 @@ export function Overlay() {
     : null;
   const state: CompanionState = talking ? "listening" : liveCompanion ?? companion;
   const color = STATE_COLOR[state](t);
+  const dark = theme.palette.mode === "dark";
+  const cardShadow = dark ? "0 8px 28px rgba(0,0,0,0.5)" : "0 8px 24px rgba(0,0,0,0.14)";
   const bubbleText = talking ? (partial || "请说话…") : liveActive && liveState.state !== "idle" ? liveState.detail || "" : "";
   const showAnswer = !!lastAnswer;
   const hasVisible = ops.length > 0 || showAnswer || (showCompanion && (state !== "idle" || !!bubbleText)) || talking || liveActive;
@@ -291,19 +300,21 @@ export function Overlay() {
       {drawVisible && <DrawLayer ops={ops} map={map} onDismissCard={dismissDraw} />}
       <Box sx={{ position: "fixed", right: 56, bottom: 64, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1.5 }}>
         {showAnswer && lastAnswer && (
-          <Box data-overlay-tip className="ql-fade-up" sx={{ pointerEvents: "auto", width: 320, maxWidth: "calc(100vw - 96px)", maxHeight: "calc(100vh - 180px)", overflowY: "auto", flexShrink: 0, p: 2, borderRadius: "16px", bgcolor: t.primaryContainer, color: t.onPrimaryContainer, boxShadow: "0 10px 32px rgba(0,0,0,0.24)", border: `1px solid ${t.primary}66` }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
-              <Box sx={{ width: 20, height: 20, borderRadius: "50%", bgcolor: t.primary, color: t.onPrimary, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800 }}>落</Box>
-              <Typography sx={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.04em" }}>小落</Typography>
+          <Box data-overlay-tip className="ql-fade-up" sx={{ pointerEvents: "auto", width: 400, maxWidth: "calc(100vw - 96px)", maxHeight: "min(460px, calc(100vh - 180px))", display: "flex", flexDirection: "column", overflow: "hidden", flexShrink: 0, borderRadius: "12px", bgcolor: t.surfaceContainerLow, color: t.onSurface, boxShadow: cardShadow, border: `1px solid ${t.outlineVariant}` }}>
+            <Box sx={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 1, px: 2, py: 1.25, borderBottom: `1px solid ${t.outlineVariant}` }}>
+              <Box sx={{ width: 20, height: 20, borderRadius: "50%", bgcolor: t.primary, color: t.onPrimary, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 600 }}>落</Box>
+              <Typography sx={{ fontSize: 13, fontWeight: 600 }}>小落</Typography>
               <Box sx={{ flex: 1 }} />
-              <Box component="button" type="button" onClick={dismissAnswer} aria-label="关闭回答" title="关闭" sx={{ border: "none", background: "none", cursor: "pointer", color: t.onPrimaryContainer, fontSize: 18, lineHeight: 1, px: 0.75, py: 0.25, borderRadius: "50%", opacity: 0.75, "&:hover": { opacity: 1, bgcolor: "rgba(0,0,0,0.06)" } }}>×</Box>
+              <Box component="button" type="button" onClick={dismissAnswer} aria-label="关闭回答" title="关闭" sx={{ width: 26, height: 26, border: "none", background: "none", cursor: "pointer", color: t.onSurfaceVariant, fontSize: 18, lineHeight: 1, borderRadius: "6px", display: "flex", alignItems: "center", justifyContent: "center", transition: "background-color 160ms, color 160ms", "&:hover": { bgcolor: t.surfaceContainerHigh, color: t.onSurface } }}>×</Box>
             </Box>
-            <Typography sx={{ fontSize: 14.5, lineHeight: 1.65, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{lastAnswer.text}</Typography>
+            <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", px: 2, pt: 1.5, pb: 2.5 }}>
+              <Typography sx={{ fontSize: 14, lineHeight: 1.75, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{lastAnswer.text}</Typography>
+            </Box>
           </Box>
         )}
         {showCompanion && state !== "idle" && bubbleText && (
-          <Box sx={{ maxWidth: 300, px: 1.75, py: 1.25, borderRadius: "12px", bgcolor: t.surfaceContainerHighest, color: t.onSurface, boxShadow: "0 6px 20px rgba(0,0,0,0.2)", border: `1px solid ${t.outlineVariant}` }}>
-            <Typography sx={{ fontSize: 14, lineHeight: 1.55, fontWeight: 500 }}>{bubbleText}</Typography>
+          <Box sx={{ maxWidth: 300, px: 1.5, py: 1.25, borderRadius: "10px", bgcolor: t.surfaceContainerLow, color: t.onSurface, boxShadow: cardShadow, border: `1px solid ${t.outlineVariant}` }}>
+            <Typography sx={{ fontSize: 13.5, lineHeight: 1.55 }}>{bubbleText}</Typography>
           </Box>
         )}
         {showCompanion && state !== "idle" && <Companion state={state} color={color} />}

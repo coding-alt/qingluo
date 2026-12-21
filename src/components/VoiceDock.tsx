@@ -27,6 +27,8 @@ export function VoiceDock() {
   const stopTalk = useApp((s) => s.stopTalk);
   const stopLive = useApp((s) => s.stopLive);
   if (!talking && !liveActive) return null;
+  const dark = theme.palette.mode === "dark";
+  const dockShadow = dark ? "0 8px 24px rgba(0,0,0,0.45)" : "0 6px 24px rgba(0,0,0,0.12)";
   return (
     <Box
       role="status"
@@ -46,25 +48,27 @@ export function VoiceDock() {
       }}
     >
       {talking && (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.5, pl: 2, borderRadius: "16px", bgcolor: t.surfaceContainerHigh, border: `1.5px solid ${t.primary}`, boxShadow: "0 10px 30px rgba(0,0,0,0.18)", pointerEvents: "auto" }}>
-          <GraphicEqRoundedIcon sx={{ fontSize: 20, color: t.primary, flexShrink: 0 }} />
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.5, pl: 1.75, borderRadius: "12px", bgcolor: t.surfaceContainerLowest, border: `1px solid ${t.primary}55`, boxShadow: dockShadow, pointerEvents: "auto" }}>
+          <Box sx={{ width: 32, height: 32, borderRadius: "8px", bgcolor: t.primaryContainer, color: t.primary, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <GraphicEqRoundedIcon sx={{ fontSize: 19 }} />
+          </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontWeight: 700, fontSize: 13.5, color: t.primary }}>正在聆听…</Typography>
-            <Typography sx={{ fontSize: 14, mt: 0.25, color: partial ? t.onSurface : t.outline, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{partial || "请说话"}</Typography>
+            <Typography sx={{ fontWeight: 600, fontSize: 13, color: t.primary }}>正在聆听…</Typography>
+            <Typography sx={{ fontSize: 13.5, mt: 0.25, color: partial ? t.onSurface : t.outline, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{partial || "请说话"}</Typography>
           </Box>
           <Button size="small" variant="outlined" onClick={() => void stopTalk()} sx={{ flexShrink: 0 }}>停止</Button>
         </Box>
       )}
       {liveActive && (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.5, pl: 2, borderRadius: "16px", bgcolor: t.primaryContainer, color: t.onPrimaryContainer, border: `1px solid ${t.primary}66`, boxShadow: "0 10px 30px rgba(0,0,0,0.18)", pointerEvents: "auto" }}>
-          <Box sx={{ display: "flex", gap: "3px", alignItems: "center", height: 22, flexShrink: 0 }}>
-            {[0, 1, 2, 3].map((i) => <Box key={i} sx={{ width: 4, height: 18, borderRadius: "8px", bgcolor: t.primary, animation: `ql-wave 0.9s ease-in-out ${i * 0.12}s infinite` }} />)}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.5, pl: 1.75, borderRadius: "12px", bgcolor: t.surfaceContainerLowest, color: t.onSurface, border: `1px solid ${t.outlineVariant}`, boxShadow: dockShadow, pointerEvents: "auto" }}>
+          <Box sx={{ width: 32, height: 32, borderRadius: "8px", bgcolor: t.primaryContainer, display: "flex", gap: "2.5px", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            {[0, 1, 2, 3].map((i) => <Box key={i} sx={{ width: 2.5, height: 14, borderRadius: "8px", bgcolor: t.primary, animation: `ql-wave 0.9s ease-in-out ${i * 0.12}s infinite` }} />)}
           </Box>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontWeight: 700, fontSize: 13.5 }}>{liveState.state === "transcript" ? "实时对话" : LIVE_LABELS[liveState.state] || "实时对话"}</Typography>
-            {liveState.detail && <Typography sx={{ fontSize: 13.5, mt: 0.25, opacity: 0.9, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{liveState.state === "transcript" || liveState.state === "listening" ? `“${liveState.detail}”` : liveState.detail}</Typography>}
+            <Typography sx={{ fontWeight: 600, fontSize: 13, color: liveState.state === "error" ? t.error : t.onSurface }}>{liveState.state === "transcript" ? "实时对话" : LIVE_LABELS[liveState.state] || "实时对话"}</Typography>
+            {liveState.detail && <Typography sx={{ fontSize: 13, mt: 0.25, color: t.onSurfaceVariant, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{liveState.state === "transcript" || liveState.state === "listening" ? `“${liveState.detail}”` : liveState.detail}</Typography>}
           </Box>
-          <Button variant="contained" color="error" size="small" startIcon={<StopRoundedIcon />} onClick={() => void stopLive()} sx={{ flexShrink: 0 }}>结束</Button>
+          <Button variant="contained" color="error" size="small" startIcon={<StopRoundedIcon sx={{ fontSize: 16 }} />} onClick={() => void stopLive()} sx={{ flexShrink: 0 }}>结束</Button>
         </Box>
       )}
     </Box>

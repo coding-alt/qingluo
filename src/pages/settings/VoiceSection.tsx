@@ -65,8 +65,8 @@ export function VoiceSection() {
   return (
     <Box>
       <SectionTitle title="语音" />
-      <Card sx={{ p: 2.5, mb: 2 }}>
-        <Typography sx={{ fontWeight: 700, mb: 1.5 }}>语音识别</Typography>
+      <Card sx={{ p: 2.5, mb: 2, borderRadius: "12px" }}>
+        <Typography sx={{ fontWeight: 600, fontSize: 14, mb: 1.5 }}>语音识别</Typography>
         <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
           <TextField select label="语言" value={stt.language} onChange={(e) => void setStt({ language: e.target.value })} sx={{ width: 180 }}>
             <MenuItem value="zh">中文</MenuItem>
@@ -82,8 +82,8 @@ export function VoiceSection() {
         </Row>
       </Card>
 
-      <Card sx={{ p: 2.5 }}>
-        <Typography sx={{ fontWeight: 700, mb: 1.5 }}>语音播报</Typography>
+      <Card sx={{ p: 2.5, borderRadius: "12px" }}>
+        <Typography sx={{ fontWeight: 600, fontSize: 14, mb: 1.5 }}>语音播报</Typography>
         <ToggleButtonGroup exclusive size="small" value={ttsEngine} onChange={(_, v) => v && void setTts({ engine: v, enabled: v !== "off" })} sx={{ mb: 1.5, flexWrap: "wrap" }}>
           <ToggleButton value="edge" sx={{ px: 2 }}>Edge-TTS（默认）</ToggleButton>
           <ToggleButton value="mac" sx={{ px: 2 }}>系统语音</ToggleButton>
@@ -119,7 +119,7 @@ export function VoiceSection() {
               <TextField label="试听" value={previewText} onChange={(e) => setPreviewText(e.target.value)} sx={{ flex: 1, minWidth: 220 }} />
               <Button variant="contained" startIcon={<VolumeUpRoundedIcon />} disabled={!previewText.trim()} onClick={() => void preview()}>试听</Button>
             </Box>
-            {ttsResult && <Alert severity={ttsResult.ok ? "success" : "error"} sx={{ mt: 1.5, borderRadius: "12px" }}>{ttsResult.text}</Alert>}
+            {ttsResult && <Alert severity={ttsResult.ok ? "success" : "error"} sx={{ mt: 1.5 }}>{ttsResult.text}</Alert>}
           </>
         )}
       </Card>

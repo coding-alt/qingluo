@@ -62,9 +62,7 @@ export function Confirm() {
   const fraction = Math.max(0, Math.min(1, remaining / (totalS * 1000)));
   const payment = request.category === "payment";
   const accent = payment ? t.error : t.tertiary;
-  const container = payment ? t.errorContainer : t.tertiaryContainer;
   const R = 17;
-  const C = 2 * Math.PI * R;
   const reply = async (approved: boolean) => {
     if (busy) return;
     setBusy(true);
@@ -74,22 +72,22 @@ export function Confirm() {
   };
   return (
     <Box sx={{ width: "100vw", height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", p: "4px" }}>
-      <Box role="alertdialog" aria-label={`需要确认：${request.title}`} className="ql-pop" sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 1.25, px: 1.75, borderRadius: "20px", bgcolor: container, color: t.onSurface, border: `1.5px solid ${accent}`, boxShadow: "0 12px 34px rgba(0,0,0,0.28)" }}>
-        <Box sx={{ width: 40, height: 40, borderRadius: "14px", bgcolor: accent, color: payment ? t.onError : "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{iconFor(request.category, 21)}</Box>
+      <Box role="alertdialog" aria-label={`需要确认：${request.title}`} className="ql-pop" sx={{ width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 1.25, px: 1.5, borderRadius: "12px", bgcolor: t.surfaceContainerLowest, color: t.onSurface, border: `1px solid ${accent}66`, boxShadow: "0 10px 30px rgba(0,0,0,0.22)" }}>
+        <Box sx={{ width: 36, height: 36, borderRadius: "8px", bgcolor: accent, color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{iconFor(request.category, 20)}</Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 14.5, fontWeight: 750, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{request.title}</Typography>
-          <Typography sx={{ fontSize: 11.5, color: t.onSurfaceVariant, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{request.detail}</Typography>
+          <Typography sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{request.title}</Typography>
+          <Typography sx={{ fontSize: 11.5, color: t.onSurfaceVariant, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", mt: 0.25 }}>{request.detail}</Typography>
         </Box>
-        <Box sx={{ position: "relative", width: 44, height: 44, flexShrink: 0 }}>
-          <svg width="44" height="44" viewBox="0 0 44 44" style={{ transform: "rotate(-90deg)" }}>
-            <circle cx="22" cy="22" r={R} fill="none" stroke={`${accent}33`} strokeWidth="4" />
-            <circle cx="22" cy="22" r={R} fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - fraction)} style={{ transition: "stroke-dashoffset 200ms linear" }} />
+        <Box sx={{ position: "relative", width: 40, height: 40, flexShrink: 0 }}>
+          <svg width="40" height="40" viewBox="0 0 40 40" style={{ transform: "rotate(-90deg)" }}>
+            <circle cx="20" cy="20" r={R - 2} fill="none" stroke={`${accent}26`} strokeWidth="3.5" />
+            <circle cx="20" cy="20" r={R - 2} fill="none" stroke={accent} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={2 * Math.PI * (R - 2)} strokeDashoffset={2 * Math.PI * (R - 2) * (1 - fraction)} style={{ transition: "stroke-dashoffset 200ms linear" }} />
           </svg>
-          <Typography className="ql-mono" sx={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: accent }}>{seconds}</Typography>
+          <Typography className="ql-mono" sx={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 600, color: accent }}>{seconds}</Typography>
         </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
-          <IconButton size="small" onClick={() => void reply(false)} aria-label="取消" sx={{ color: t.onSurfaceVariant, width: 32, height: 32 }}><CloseRoundedIcon sx={{ fontSize: 18 }} /></IconButton>
-          <Button size="small" variant="contained" disabled={busy} onClick={() => void reply(true)} sx={{ bgcolor: accent, color: payment ? t.onError : "#fff", minWidth: 0, px: 2, height: 36, fontSize: 13.5, whiteSpace: "nowrap", "&:hover": { bgcolor: accent, filter: "brightness(0.94)" } }}>{payment ? "确认支付" : "确认"}</Button>
+          <IconButton size="small" onClick={() => void reply(false)} aria-label="取消" sx={{ color: t.onSurfaceVariant, width: 30, height: 30 }}><CloseRoundedIcon sx={{ fontSize: 18 }} /></IconButton>
+          <Button size="small" variant="contained" disabled={busy} onClick={() => void reply(true)} sx={{ bgcolor: accent, color: "#FFFFFF", minWidth: 0, px: 1.75, height: 32, fontSize: 13, whiteSpace: "nowrap", "&:hover": { bgcolor: accent, filter: "brightness(0.94)" } }}>{payment ? "确认支付" : "确认"}</Button>
         </Box>
       </Box>
     </Box>

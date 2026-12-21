@@ -26,7 +26,7 @@ export function SafetySection() {
             <Slider value={config.confirmTimeoutS} min={5} max={120} step={5} onChange={(_, v) => void updateConfig({ confirmTimeoutS: v as number })} valueLabelDisplay="auto" sx={{ width: 180 }} aria-label="确认等待时间" />
           ) : <Typography sx={{ fontSize: 12.5, color: t.outline }}>已关闭</Typography>}
         </Row>
-        {!config.confirmations && <Alert severity="warning" sx={{ mt: 1, borderRadius: "12px" }}>关闭后，发送、删除、支付等操作会直接执行。</Alert>}
+        {!config.confirmations && <Alert severity="warning" sx={{ mt: 1.5 }}>关闭后，发送、删除、支付等操作会直接执行。</Alert>}
         <Row title="允许接管">
           <Switch checked={config.driveAllowed} onChange={(e) => { if (e.target.checked) setDriveDialog(true); else void updateConfig({ driveAllowed: false }); }} inputProps={{ "aria-label": "允许接管" }} />
         </Row>

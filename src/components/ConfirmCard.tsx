@@ -46,22 +46,22 @@ export function ConfirmCard({ request, onResolve, totalS = 30 }: { request: Conf
   const accent = payment ? t.error : t.tertiary;
   const container = payment ? t.errorContainer : t.tertiaryContainer;
   return (
-    <Box role="alertdialog" aria-label={`需要确认：${request.title}`} className="ql-fade-up" sx={{ p: 2, borderRadius: "16px", bgcolor: container, color: t.onSurface, border: `1.5px solid ${accent}` }}>
+    <Box role="alertdialog" aria-label={`需要确认：${request.title}`} className="ql-fade-up" sx={{ p: 2, borderRadius: "10px", bgcolor: container, color: t.onSurface, border: `1px solid ${accent}55` }}>
       <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
-        <Box sx={{ width: 40, height: 40, borderRadius: "12px", bgcolor: accent, color: payment ? t.onError : "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{iconFor(request.category)}</Box>
+        <Box sx={{ width: 36, height: 36, borderRadius: "8px", bgcolor: accent, color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{iconFor(request.category)}</Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 16, fontWeight: 700, lineHeight: 1.4 }}>{request.title}</Typography>
-          <Typography sx={{ fontSize: 13.5, color: t.onSurfaceVariant, mt: 0.25 }}>{request.detail}</Typography>
+          <Typography sx={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>{request.title}</Typography>
+          <Typography sx={{ fontSize: 13, color: t.onSurfaceVariant, mt: 0.25 }}>{request.detail}</Typography>
         </Box>
         <Box sx={{ textAlign: "center", flexShrink: 0 }}>
-          <Box className="ql-mono" sx={{ fontSize: 22, fontWeight: 700, color: accent, lineHeight: 1 }}>{seconds}</Box>
-          <Typography sx={{ fontSize: 11, color: t.onSurfaceVariant }}>秒后取消</Typography>
+          <Box className="ql-mono" sx={{ fontSize: 20, fontWeight: 600, color: accent, lineHeight: 1 }}>{seconds}</Box>
+          <Typography sx={{ fontSize: 11, color: t.onSurfaceVariant, mt: 0.25 }}>秒后取消</Typography>
         </Box>
       </Box>
       <LinearProgress variant="determinate" value={fraction * 100} sx={{ mt: 1.5, bgcolor: `${accent}22`, "& .MuiLinearProgress-bar": { bgcolor: accent } }} />
       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 1.75 }}>
-        <Button variant="outlined" disabled={busy} onClick={() => resolve(false, "你点击了「取消」")} sx={{ color: t.onSurface, borderColor: t.outline }}>取消</Button>
-        <Button variant="contained" disabled={busy} onClick={() => resolve(true)} sx={{ bgcolor: accent, color: payment ? t.onError : "#FFFFFF", "&:hover": { bgcolor: accent, filter: "brightness(0.95)" } }}>
+        <Button size="small" variant="outlined" disabled={busy} onClick={() => resolve(false, "你点击了「取消」")}>取消</Button>
+        <Button size="small" variant="contained" disabled={busy} onClick={() => resolve(true)} sx={{ bgcolor: accent, color: "#FFFFFF", "&:hover": { bgcolor: accent, filter: "brightness(0.94)", backgroundColor: accent } }}>
           {payment ? "确认支付" : "确认"}
         </Button>
       </Box>

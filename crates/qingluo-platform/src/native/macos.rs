@@ -68,6 +68,7 @@ extern "C" {
     fn CGEventCreateMouseEvent(source: *mut c_void, mouse_type: u32, pos: CGPoint, button: u32) -> *mut c_void;
     fn CGEventCreateScrollWheelEvent2(source: *mut c_void, units: u32, wheel_count: u32, wheel1: i32, wheel2: i32, wheel3: i32) -> *mut c_void;
     fn CGEventPostToPid(pid: i32, event: *mut c_void);
+    fn CGEventPost(tap: u32, event: *mut c_void);
     fn CGEventSetFlags(event: *mut c_void, flags: u64);
     fn CGEventSetIntegerValueField(event: *mut c_void, field: u32, value: i64);
     fn CGEventCreate(source: *mut c_void) -> *mut c_void;
@@ -485,6 +486,54 @@ unsafe fn ax_click_at(target: &AppTarget, x: i32, y: i32, button: MouseButton) -
     outcome
 }
 
+/// Whether the topmost visible window at the screen point belongs to `target`.
+/// Chrome/Electron ignore PID-targeted wheel events, so background scrolling has to go through a
+/// real window-routed wheel event — but only when the target window is actually the one at that point.
+unsafe fn target_window_topmost_at(target: &AppTarget, x: i32, y: i32) -> bool {
+    let list = CGWindowListCopyWindowInfo(1 | (1 << 4), 0);
+    if list.is_null() { return false; }
+    let n = CFArrayGetCount(list);
+    let mut result = false;
+    for i in 0..n {
+        let dict = CFArrayGetValueAtIndex(list, i) as CFDictionaryRef;
+        if dict.is_null() { continue; }
+        if dict_i64(dict, kCGWindowLayer).unwrap_or(99) != 0 { continue; }
+        let pid = dict_i64(dict, kCGWindowOwnerPID).unwrap_or(0);
+        if pid == std::process::id() as i64 { continue; }
+        let bounds = dict_value(dict, kCGWindowBounds) as CFDictionaryRef;
+        if bounds.is_null() { continue; }
+        let (wx, wy) = (bounds_f64(bounds, "X").unwrap_or(0.0), bounds_f64(bounds, "Y").unwrap_or(0.0));
+        let (ww, wh) = (bounds_f64(bounds, "Width").unwrap_or(0.0), bounds_f64(bounds, "Height").unwrap_or(0.0));
+        if (x as f64) < wx || (x as f64) >= wx + ww || (y as f64) < wy || (y as f64) >= wy + wh { continue; }
+        result = pid == target.pid as i64;
+        break;
+    }
+    CFRelease(list as CFTypeRef);
+    result
+}
+
+/// Scroll the window at (x, y) with a real wheel event posted at HID level. The pointer does not move,
+/// and macOS routes the event to the window under the event location even when the app is in the background.
+unsafe fn hid_scroll_at(x: i32, y: i32, dx: i32, dy: i32) {
+    let steps = (dy.unsigned_abs().max(dx.unsigned_abs()) / 120).clamp(1, 40) as i64;
+    let mut prev_v = 0i32;
+    let mut prev_h = 0i32;
+    for i in 1..=steps {
+        let tv = (dy as i64 * i / steps) as i32;
+        let th = (dx as i64 * i / steps) as i32;
+        let (dv, dh) = (tv - prev_v, th - prev_h);
+        prev_v = tv;
+        prev_h = th;
+        if dv == 0 && dh == 0 { continue; }
+        let ev = CGEventCreateScrollWheelEvent2(std::ptr::null_mut(), 0, 2, -dv, dh, 0);
+        if ev.is_null() { continue; }
+        CGEventSetLocation(ev, CGPoint { x: x as f64, y: y as f64 });
+        CGEventPost(0, ev);
+        CFRelease(ev as CFTypeRef);
+        std::thread::sleep(std::time::Duration::from_millis(8));
+    }
+}
+
 /// Background scroll via the scroll area's AX page actions; falls back to a PID-targeted wheel event.
 unsafe fn ax_scroll_at(target: &AppTarget, x: i32, y: i32, dx: i32, dy: i32) -> Result<String, String> {
     let mut owned = ax_element_at(target, x, y).ok_or_else(|| "point has no AX element".to_string())?;
@@ -893,6 +942,12 @@ pub fn scroll_at(x: i32, y: i32, dx: i32, dy: i32, mode: InputMode, target: Opti
         InputMode::Background => {
             common::mark_agent_action();
             let t = target.ok_or_else(|| PlatformError::new("后台模式需要目标应用"))?;
+            // Prefer a real wheel event at the target window when it is visible: AX page actions are
+            // not exposed by Chrome's web content and PID-targeted wheels are ignored by Chromium.
+            if unsafe { target_window_topmost_at(t, x, y) } {
+                unsafe { hid_scroll_at(x, y, dx, dy) };
+                return Ok(());
+            }
             if unsafe { ax_scroll_at(t, x, y, dx, dy) }.is_ok() { return Ok(()); }
             unsafe {
                 let ev = CGEventCreateScrollWheelEvent2(std::ptr::null_mut(), 0, 2, -dy, dx, 0);

@@ -28,7 +28,8 @@ export function MainApp() {
     flexDirection: "column",
     bgcolor: t.surface,
     color: t.onSurface,
-    borderRadius: "12px",
+    borderRadius: "10px",
+    border: `1px solid ${t.outlineVariant}`,
     overflow: "hidden",
   } as const;
   if (!ready) {

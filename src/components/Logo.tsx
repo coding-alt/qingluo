@@ -17,12 +17,12 @@ export function Logo({ size = 30, mono = false }: { size?: number; mono?: boolea
           ) : (
             <>
               <stop offset="0%" stopColor={t.primary} />
-              <stop offset="100%" stopColor={t.tertiary} />
+              <stop offset="100%" stopColor={t.primaryHover} />
             </>
           )}
         </linearGradient>
       </defs>
-      <rect x="2" y="2" width="60" height="60" rx="18" fill={`url(#${id})`} />
+      <rect x="2" y="2" width="60" height="60" rx="16" fill={`url(#${id})`} />
       <path d="M32 11 C 32 11, 16 29, 16 39 a 16 16 0 0 0 32 0 C 48 29, 32 11, 32 11 Z" fill="#FFFFFF" />
       <circle cx="32" cy="40" r="6" fill={mono ? t.primary : t.primary} />
       <circle cx="30" cy="38" r="2" fill="#FFFFFF" opacity="0.9" />

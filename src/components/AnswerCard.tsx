@@ -21,16 +21,16 @@ export function AnswerCard({ text }: { task: Task; text: string }) {
     try { await api.ttsPreview(text); } catch (e) { toast("error", String(e)); }
   };
   return (
-    <Box className="ql-fade-up" sx={{ mt: 2, p: 2, borderRadius: "16px", bgcolor: t.primaryContainer, color: t.onPrimaryContainer, border: `1px solid ${t.primary}55` }}>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
-        <Box sx={{ width: 22, height: 22, borderRadius: "50%", bgcolor: t.primary, color: t.onPrimary, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800 }}>落</Box>
-        <Typography sx={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", opacity: 0.85 }}>小落</Typography>
+    <Box className="ql-fade-up" sx={{ mt: 2, p: 1.75, borderRadius: "10px", bgcolor: t.primaryContainer, color: t.onSurface, border: `1px solid ${t.primary}26` }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+        <Box sx={{ width: 20, height: 20, borderRadius: "50%", bgcolor: t.primary, color: t.onPrimary, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 600 }}>落</Box>
+        <Typography sx={{ fontSize: 12.5, fontWeight: 600, letterSpacing: "0.02em", color: t.primary }}>小落</Typography>
         <Box sx={{ flex: 1 }} />
-        {copied && <Typography sx={{ fontSize: 12 }}>已复制</Typography>}
-        <Tooltip title="复制"><IconButton size="small" onClick={() => void copy()} sx={{ color: t.onPrimaryContainer }}><ContentCopyRoundedIcon sx={{ fontSize: 17 }} /></IconButton></Tooltip>
-        {ttsEnabled && <Tooltip title="朗读"><IconButton size="small" onClick={() => void speak()} sx={{ color: t.onPrimaryContainer }}><RecordVoiceOverRoundedIcon sx={{ fontSize: 17 }} /></IconButton></Tooltip>}
+        {copied && <Typography sx={{ fontSize: 12, color: t.primary }}>已复制</Typography>}
+        <Tooltip title="复制"><IconButton size="small" onClick={() => void copy()} sx={{ color: t.onSurfaceVariant, width: 28, height: 28, "&:hover": { color: t.primary, bgcolor: `${t.primary}14` } }}><ContentCopyRoundedIcon sx={{ fontSize: 16 }} /></IconButton></Tooltip>
+        {ttsEnabled && <Tooltip title="朗读"><IconButton size="small" onClick={() => void speak()} sx={{ color: t.onSurfaceVariant, width: 28, height: 28, "&:hover": { color: t.primary, bgcolor: `${t.primary}14` } }}><RecordVoiceOverRoundedIcon sx={{ fontSize: 16 }} /></IconButton></Tooltip>}
       </Box>
-      <Typography className="selectable" sx={{ fontSize: 15.5, lineHeight: 1.7, fontWeight: 500, whiteSpace: "pre-wrap" }}>{text}</Typography>
+      <Typography className="selectable" sx={{ fontSize: 14.5, lineHeight: 1.75, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{text}</Typography>
     </Box>
   );
 }

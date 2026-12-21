@@ -66,11 +66,11 @@ export function initialOf(name: string): string {
   return name.trim().charAt(0) || "轻";
 }
 
-export function providerColor(id: string, fallback = "#0B57D0"): string {
+export function providerColor(id: string, fallback = "#0052D9"): string {
   const map: Record<string, string> = {
     volcengine: "#1664FF", bailian: "#615CED", tencent: "#0052D9", deepseek: "#4D6BFE", zhipu: "#3859FF",
     minimax: "#E2166B", kimi: "#111827", siliconflow: "#7C3AED", qianfan: "#2932E1", custom: "#5F6368",
-    ollama: "#111827", lmstudio: "#0EA5E9", openai: "#10A37F", anthropic: "#D97757", gemini: "#4285F4", openrouter: "#6366F1", demo: "#0B57D0",
+    ollama: "#111827", lmstudio: "#0EA5E9", openai: "#10A37F", anthropic: "#D97757", gemini: "#4285F4", openrouter: "#6366F1", demo: "#0052D9",
   };
   return map[id] || fallback;
 }

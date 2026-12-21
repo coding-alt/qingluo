@@ -27,13 +27,15 @@ function PermissionRow({ ok, label, desc, kind }: { ok: boolean; label: string; 
     } catch { toast("error", "无法打开系统设置"); } finally { setBusy(false); }
   };
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.75, borderRadius: "16px", bgcolor: t.surfaceContainer }}>
-      <Box sx={{ color: ok ? t.success : t.outline, display: "flex" }}>{ok ? <CheckCircleRoundedIcon /> : <ErrorOutlineRoundedIcon />}</Box>
-      <Box sx={{ flex: 1 }}>
-        <Typography sx={{ fontWeight: 650, fontSize: 14.5 }}>{label}</Typography>
-        <Typography sx={{ fontSize: 12.5, color: t.onSurfaceVariant }}>{desc}</Typography>
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 1.75, borderRadius: "10px", bgcolor: t.surfaceContainerLowest, border: `1px solid ${t.outlineVariant}` }}>
+      <Box sx={{ width: 34, height: 34, borderRadius: "8px", bgcolor: ok ? t.successContainer : t.surfaceContainerHigh, color: ok ? t.success : t.outline, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        {ok ? <CheckCircleRoundedIcon sx={{ fontSize: 19 }} /> : <ErrorOutlineRoundedIcon sx={{ fontSize: 19 }} />}
       </Box>
-      {ok ? <Chip size="small" label="已开启" sx={{ bgcolor: t.successContainer, fontWeight: 650 }} /> : (
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography sx={{ fontWeight: 500, fontSize: 14 }}>{label}</Typography>
+        <Typography sx={{ fontSize: 12.5, color: t.onSurfaceVariant, mt: 0.25 }}>{desc}</Typography>
+      </Box>
+      {ok ? <Chip size="small" label="已开启" color="success" sx={{ fontWeight: 500 }} /> : (
         <Button size="small" variant="contained" disabled={busy} onClick={() => void request()}>{busy ? "处理中…" : "开启"}</Button>
       )}
     </Box>
@@ -130,26 +132,26 @@ export function Onboarding() {
 
   return (
     <Box sx={{ flex: 1, minHeight: 0, bgcolor: t.surface, display: "flex", flexDirection: "column" }}>
-      <Box sx={{ height: 56, display: "flex", alignItems: "center", gap: 1.5, px: 3, borderBottom: `1px solid ${t.outlineVariant}` }}>
-        <Logo size={26} />
-        <Typography sx={{ fontWeight: 750, fontSize: 16 }}>轻落</Typography>
+      <Box sx={{ height: 56, display: "flex", alignItems: "center", gap: 1.25, px: 3, bgcolor: t.surfaceContainerLow, borderBottom: `1px solid ${t.outlineVariant}` }}>
+        <Logo size={24} />
+        <Typography sx={{ fontWeight: 600, fontSize: 15 }}>轻落</Typography>
         <Box sx={{ flex: 1 }} />
         <Typography sx={{ fontSize: 12.5, color: t.onSurfaceVariant }}>{step + 1} / {STEPS.length} · {STEPS[step]}</Typography>
       </Box>
-      <LinearProgress variant="determinate" value={((step + 1) / STEPS.length) * 100} sx={{ height: 4, borderRadius: 0 }} />
+      <LinearProgress variant="determinate" value={((step + 1) / STEPS.length) * 100} sx={{ height: 3, borderRadius: 0, bgcolor: t.surfaceContainerHigh }} />
       <Box sx={{ flex: 1, overflowY: "auto", display: "flex", justifyContent: "center", px: 3, py: 4 }}>
         <Box sx={{ width: "100%", maxWidth: 620 }}>
           {step === 0 && (
             <Box className="ql-fade-up" sx={{ textAlign: "center", pt: 4 }}>
-              <Box sx={{ display: "inline-flex", p: 2, borderRadius: "28px", background: t.gradient, mb: 3 }}><Logo size={72} /></Box>
-              <Typography variant="h1" sx={{ fontSize: 32 }}>你好，我是轻落</Typography>
-              <Typography sx={{ fontSize: 16, color: t.onSurfaceVariant, mt: 1.5, lineHeight: 1.8 }}>说一句话，小落替你在电脑上把事做完。</Typography>
+              <Box sx={{ display: "inline-flex", p: 2, borderRadius: "22px", background: t.gradient, mb: 3, boxShadow: `0 12px 32px ${t.primary}38` }}><Logo size={68} /></Box>
+              <Typography component="h1" sx={{ fontSize: 26, fontWeight: 600, lineHeight: 1.4 }}>你好，我是轻落</Typography>
+              <Typography sx={{ fontSize: 15, color: t.onSurfaceVariant, mt: 1.5, lineHeight: 1.8 }}>说一句话，小落替你在电脑上把事做完。</Typography>
             </Box>
           )}
 
           {step === 1 && (
             <Box className="ql-fade-up">
-              <Typography variant="h2" sx={{ mb: 2 }}>开启系统权限</Typography>
+              <Typography component="h2" sx={{ fontSize: 18, fontWeight: 600, mb: 2 }}>开启系统权限</Typography>
               <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
                 <PermissionRow ok={perms.screen} label="屏幕录制" desc="查看屏幕" kind="screen" />
                 <PermissionRow ok={perms.accessibility} label="辅助功能" desc="操作应用" kind="accessibility" />
@@ -164,8 +166,8 @@ export function Onboarding() {
 
           {step === 2 && (
             <Box className="ql-fade-up">
-              <Typography variant="h2" sx={{ mb: 2 }}>连接模型</Typography>
-              <Card sx={{ p: 2.25, borderRadius: "16px", display: "flex", flexDirection: "column", gap: 1.5 }}>
+              <Typography component="h2" sx={{ fontSize: 18, fontWeight: 600, mb: 2 }}>连接模型</Typography>
+              <Card sx={{ p: 2.5, borderRadius: "12px", display: "flex", flexDirection: "column", gap: 1.5 }}>
                 <TextField select label="服务商" value={providerId} onChange={(e) => { const p = cnPresets.find((x) => x.id === e.target.value); if (p) pickProvider(p); }}>
                   {cnPresets.map((p) => <MenuItem key={p.id} value={p.id}>{p.name.split(" · ")[0]}</MenuItem>)}
                 </TextField>
@@ -186,16 +188,16 @@ export function Onboarding() {
                   <Button variant="contained" disabled={testing || !model.trim()} onClick={() => void testAndSave()}>{testing ? "测试中…" : "测试并保存"}</Button>
                   {preset?.keyUrl && <Button onClick={() => void openExternal(preset.keyUrl)}>获取 API Key</Button>}
                 </Box>
-                {testMsg && <Alert severity={testMsg.ok ? "success" : "error"} sx={{ borderRadius: "12px" }}>{testMsg.text}</Alert>}
+                {testMsg && <Alert severity={testMsg.ok ? "success" : "error"}>{testMsg.text}</Alert>}
               </Card>
             </Box>
           )}
 
           {step === 3 && (
             <Box className="ql-fade-up">
-              <Typography variant="h2" sx={{ mb: 2 }}>数据使用</Typography>
-              <Card sx={{ p: 2.25, borderRadius: "16px", mb: 2 }}>
-                <Typography sx={{ fontSize: 14, lineHeight: 2 }}>
+              <Typography component="h2" sx={{ fontSize: 18, fontWeight: 600, mb: 2 }}>数据使用</Typography>
+              <Card sx={{ p: 2.5, borderRadius: "12px", mb: 2 }}>
+                <Typography sx={{ fontSize: 14, lineHeight: 1.9 }}>
                   任务内容、屏幕画面和语音会发送给你配置的服务。记录和密钥只保存在这台电脑上。
                 </Typography>
               </Card>
@@ -204,7 +206,7 @@ export function Onboarding() {
           )}
         </Box>
       </Box>
-      <Box sx={{ px: 3, py: 2, borderTop: `1px solid ${t.outlineVariant}`, display: "flex", alignItems: "center", gap: 1 }}>
+      <Box sx={{ px: 3, py: 1.75, bgcolor: t.surfaceContainerLow, borderTop: `1px solid ${t.outlineVariant}`, display: "flex", alignItems: "center", gap: 1 }}>
         <Button disabled={step === 0} startIcon={<ArrowBackRoundedIcon />} onClick={prev} sx={{ color: t.onSurfaceVariant }}>上一步</Button>
         <Box sx={{ flex: 1 }} />
         {step < STEPS.length - 1 ? (

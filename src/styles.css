@@ -6,10 +6,11 @@ html, body, #root { height: 100%; margin: 0; }
 body { overflow: hidden; user-select: none; -webkit-user-select: none; }
 input, textarea, [contenteditable], .selectable { user-select: text; -webkit-user-select: text; }
 * { box-sizing: border-box; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(128, 128, 128, 0.32); border: 3px solid transparent; background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background: rgba(128, 128, 128, 0.5); border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(145, 145, 145, 0.36); border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(145, 145, 145, 0.56); border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+::selection { background: rgba(0, 82, 217, 0.16); }
 
 /* Transparent host windows: overlay, confirm pill and the main window (rounded corners drawn by the app frame). */
 body[data-window="overlay"], body[data-window="confirm"], body[data-window="main"] { background: transparent !important; overflow: hidden; }
@@ -19,6 +20,7 @@ html { background: transparent; }
 @keyframes ql-halo { 0% { transform: scale(0.9); opacity: 0.55; } 70% { transform: scale(1.6); opacity: 0; } 100% { transform: scale(1.6); opacity: 0; } }
 @keyframes ql-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes ql-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes ql-indeterminate { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
 @keyframes ql-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes ql-spin { to { transform: rotate(360deg); } }
 @keyframes ql-wave { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }

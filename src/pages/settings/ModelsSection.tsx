@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, Card, Chip, MenuItem, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, ButtonBase, Card, Chip, MenuItem, TextField, Typography } from "@mui/material";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
@@ -31,14 +31,14 @@ function ProviderCard({ p, selected, hasKey, current, onClick }: { p: ProviderPr
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } }}
-      sx={{ p: 1.5, borderRadius: "16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 1.25, borderWidth: selected ? 2 : 1, borderColor: selected ? t.primary : t.outlineVariant, bgcolor: selected ? t.primaryContainer + "55" : t.surfaceContainerLow }}
+      sx={{ p: 1.25, borderRadius: "8px", cursor: "pointer", display: "flex", alignItems: "center", gap: 1.25, borderColor: selected ? t.primary : t.outlineVariant, bgcolor: selected ? t.primaryContainer : t.surfaceContainerLow, transition: "border-color 160ms, background-color 160ms", "&:hover": { borderColor: t.primary } }}
     >
-      <Box sx={{ width: 38, height: 38, borderRadius: "12px", bgcolor: p.color, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: p.short.length > 2 ? 11 : 15, flexShrink: 0 }}>{p.short.slice(0, 3)}</Box>
+      <Box sx={{ width: 34, height: 34, borderRadius: "8px", bgcolor: p.color, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: p.short.length > 2 ? 10.5 : 14, flexShrink: 0 }}>{p.short.slice(0, 3)}</Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontWeight: 650, fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</Typography>
-        <Typography sx={{ fontSize: 11.5, color: t.onSurfaceVariant, display: "flex", alignItems: "center", gap: 0.5 }}>
+        <Typography sx={{ fontWeight: 500, fontSize: 13.5, color: selected ? t.onPrimaryContainer : t.onSurface, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</Typography>
+        <Typography sx={{ fontSize: 11.5, color: t.onSurfaceVariant, display: "flex", alignItems: "center", gap: 0.5, mt: 0.25 }}>
           {p.needsKey ? (hasKey ? <><CheckCircleRoundedIcon sx={{ fontSize: 13, color: t.success }} /> 已保存</> : "未填写") : "无需 Key"}
-          {current && <Chip size="small" label="使用中" sx={{ height: 17, fontSize: 10, ml: 0.5, bgcolor: t.primary, color: t.onPrimary }} />}
+          {current && <Chip size="small" label="使用中" sx={{ height: 18, fontSize: 10, ml: 0.5, bgcolor: selected ? t.primary : t.primaryContainer, color: selected ? t.onPrimary : t.primary, "& .MuiChip-label": { px: 0.75 } }} />}
         </Typography>
       </Box>
     </Card>
@@ -164,22 +164,27 @@ export function ModelsSection() {
   return (
     <Box>
       <SectionTitle title="模型" />
-      <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
-        {REGION_TABS.map((tb) => (
-          <Button key={tb.key} size="small" variant={tab === tb.key ? "contained" : "outlined"} onClick={() => setTab(tb.key)}>{tb.label}</Button>
-        ))}
+      <Box sx={{ display: "flex", gap: 2.5, borderBottom: `1px solid ${t.outlineVariant}`, mb: 2 }}>
+        {REGION_TABS.map((tb) => {
+          const active = tab === tb.key;
+          return (
+            <ButtonBase key={tb.key} onClick={() => setTab(tb.key)} sx={{ position: "relative", pb: 1.25, fontSize: 14, fontWeight: active ? 600 : 400, color: active ? t.primary : t.onSurfaceVariant, transition: "color 160ms", "&:hover": { color: t.primary }, "&::after": active ? { content: '""', position: "absolute", left: 0, right: 0, bottom: -1, height: 2, borderRadius: "2px 2px 0 0", bgcolor: t.primary } : undefined }}>
+              {tb.label}
+            </ButtonBase>
+          );
+        })}
       </Box>
 
-      {tab === "overseas" && <Alert severity="warning" sx={{ mb: 1.5, borderRadius: "12px" }}>海外服务可能无法直连，数据会传输到境外。</Alert>}
+      {tab === "overseas" && <Alert severity="warning" sx={{ mb: 1.5 }}>海外服务可能无法直连，数据会传输到境外。</Alert>}
 
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "1fr 1fr 1fr" }, gap: 1.25, mb: 2 }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "1fr 1fr 1fr" }, gap: 1.25, mb: 2.5 }}>
         {tabPresets.map((p) => <ProviderCard key={p.id} p={p} selected={providerId === p.id} hasKey={!!hasKeys[p.id]} current={config.planner.provider === p.id} onClick={() => selectProvider(p)} />)}
       </Box>
 
-      <Card sx={{ p: 2.5, borderRadius: "16px" }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 1.5 }}>
-          <Typography sx={{ flex: 1, fontWeight: 750, fontSize: 16.5 }}>{preset.name}</Typography>
-          {preset.keyUrl && <Button size="small" endIcon={<OpenInNewRoundedIcon sx={{ fontSize: 15 }} />} onClick={() => void openExternal(preset.keyUrl)}>获取 Key</Button>}
+      <Card sx={{ p: 2.5, borderRadius: "12px" }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 2 }}>
+          <Typography sx={{ flex: 1, fontWeight: 600, fontSize: 15 }}>{preset.name}</Typography>
+          {preset.keyUrl && <Button size="small" endIcon={<OpenInNewRoundedIcon sx={{ fontSize: 14 }} />} onClick={() => void openExternal(preset.keyUrl)}>获取 Key</Button>}
         </Box>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
           {providerId !== "ollama" && (
@@ -213,7 +218,7 @@ export function ModelsSection() {
             <Button variant="contained" disabled={busy === "save"} onClick={() => void apply()}>{busy === "save" ? "保存中…" : "保存"}</Button>
           </Box>
         </Box>
-        {result && <Alert severity={result.ok ? "success" : "error"} sx={{ mt: 1.5, borderRadius: "12px" }}>{result.text}</Alert>}
+        {result && <Alert severity={result.ok ? "success" : "error"} sx={{ mt: 1.5 }}>{result.text}</Alert>}
       </Card>
     </Box>
   );

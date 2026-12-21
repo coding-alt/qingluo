@@ -5,9 +5,9 @@ import { useApp } from "../../store";
 export function SectionTitle({ title, desc }: { title: string; desc?: string }) {
   const theme = useTheme();
   return (
-    <Box sx={{ mb: 2 }}>
-      <Typography variant="h2" sx={{ fontSize: 21 }}>{title}</Typography>
-      {desc && <Typography sx={{ color: theme.tokens.onSurfaceVariant, mt: 0.5, fontSize: 13.5 }}>{desc}</Typography>}
+    <Box sx={{ mb: 2.5 }}>
+      <Typography component="h1" sx={{ fontSize: 20, fontWeight: 600, lineHeight: 1.4 }}>{title}</Typography>
+      {desc && <Typography sx={{ color: theme.tokens.onSurfaceVariant, mt: 0.5, fontSize: 13 }}>{desc}</Typography>}
     </Box>
   );
 }
@@ -16,10 +16,10 @@ export function Row({ title, desc, children }: { title: string; desc?: string; c
   const theme = useTheme();
   const t = theme.tokens;
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 2, py: 1.75, borderBottom: `1px solid ${t.outlineVariant}`, "&:last-of-type": { borderBottom: "none" } }}>
+    <Box sx={{ display: "flex", alignItems: "center", gap: 2, py: 1.75, borderBottom: `1px solid ${t.outlineVariant}`, "&:last-child": { borderBottom: "none", pb: 0.5 }, "&:first-of-type": { pt: 0.5 } }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontWeight: 650, fontSize: 14.5 }}>{title}</Typography>
-        {desc && <Typography sx={{ fontSize: 12.5, color: t.onSurfaceVariant, mt: 0.25 }}>{desc}</Typography>}
+        <Typography sx={{ fontWeight: 500, fontSize: 14 }}>{title}</Typography>
+        {desc && <Typography sx={{ fontSize: 12.5, color: t.onSurfaceVariant, mt: 0.5 }}>{desc}</Typography>}
       </Box>
       <Box sx={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 1 }}>{children}</Box>
     </Box>
