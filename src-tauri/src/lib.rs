@@ -151,6 +151,15 @@ pub fn run() {
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("启动轻落失败");
+        .build(tauri::generate_context!())
+        .expect("启动轻落失败")
+        .run(|app_handle, event| {
+            // macOS：点击 Dock 图标时恢复/显示主窗口（窗口被最小化或隐藏后都要能呼起）。
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                tray::show_main(app_handle);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app_handle, event);
+        });
 }
